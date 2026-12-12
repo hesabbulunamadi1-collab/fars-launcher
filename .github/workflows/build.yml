@@ -32,8 +32,8 @@ jobs:
                   applicationId 'az.fars.launcher'
                   minSdk 28
                   targetSdk 34
-                  versionCode 2
-                  versionName '1.30'
+                  versionCode 3
+                  versionName '1.40'
               }
           }
           EOF
@@ -83,6 +83,14 @@ jobs:
           import android.graphics.BitmapFactory;
           import android.graphics.Color;
           import android.hardware.biometrics.BiometricPrompt;
+          import android.animation.ObjectAnimator;
+          import android.animation.PropertyValuesHolder;
+          import android.animation.ValueAnimator;
+          import android.graphics.Canvas;
+          import android.graphics.Paint;
+          import android.graphics.RectF;
+          import android.view.MotionEvent;
+          import android.view.animation.LinearInterpolator;
           import android.os.Bundle;
           import android.os.CancellationSignal;
           import android.view.Gravity;
@@ -106,6 +114,56 @@ jobs:
               private TextView clock, dateTv, hint;
               private SharedPreferences sp;
               private boolean locked = false, prompting = false;
+          private FpView fp;
+          private ObjectAnimator fpAnim;
+
+          static class FpView extends View {
+              private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+              FpView(Context c) {
+                  super(c);
+                  p.setStyle(Paint.Style.STROKE);
+                  p.setStrokeCap(Paint.Cap.ROUND);
+                  p.setColor(Color.WHITE);
+                  p.setStrokeWidth(5f);
+              }
+              @Override protected void onDraw(Canvas c) {
+                  float cx = getWidth() / 2f, cy = getHeight() / 2f;
+                  for (int i = 1; i <= 5; i++) {
+                      float r = i * getWidth() / 12f;
+                      RectF rf = new RectF(cx - r, cy - r, cx + r, cy + r);
+                      c.drawArc(rf, 200 + i * 7, 140 + (i % 2) * 20, false, p);
+                      c.drawArc(rf, 20 + i * 5, 90, false, p);
+                  }
+              }
+          }
+
+          private void applyFp() {
+              if (fp == null) return;
+              if (fpAnim != null) fpAnim.cancel();
+              fp.setScaleX(1f); fp.setScaleY(1f); fp.setAlpha(1f); fp.setRotation(0f);
+              String s = sp.getString("fp", "pulse");
+              if (s.equals("none")) { fp.setVisibility(View.GONE); return; }
+              fp.setVisibility(View.VISIBLE);
+              if (s.equals("pulse")) {
+                  fpAnim = ObjectAnimator.ofPropertyValuesHolder(fp,
+                      PropertyValuesHolder.ofFloat("scaleX", 1f, 1.15f),
+                      PropertyValuesHolder.ofFloat("scaleY", 1f, 1.15f));
+                  fpAnim.setDuration(900);
+              } else if (s.equals("glow")) {
+                  fpAnim = ObjectAnimator.ofFloat(fp, "alpha", 1f, 0.25f);
+                  fpAnim.setDuration(1000);
+              } else if (s.equals("spin")) {
+                  fpAnim = ObjectAnimator.ofFloat(fp, "rotation", 0f, 360f);
+                  fpAnim.setDuration(4000);
+                  fpAnim.setInterpolator(new LinearInterpolator());
+                  fpAnim.setRepeatCount(ValueAnimator.INFINITE);
+                  fpAnim.start();
+                  return;
+              } else { return; }
+              fpAnim.setRepeatCount(ValueAnimator.INFINITE);
+              fpAnim.setRepeatMode(ValueAnimator.REVERSE);
+              fpAnim.start();
+          }
               private CancellationSignal cancel;
 
               private final BroadcastReceiver screenRx = new BroadcastReceiver() {
@@ -119,6 +177,11 @@ jobs:
               public class Bridge {
                   @JavascriptInterface public String getAnim() { return sp.getString("anim", "slide"); }
                   @JavascriptInterface public void setAnim(String a) { sp.edit().putString("anim", a).apply(); }
+          @JavascriptInterface public String getFp() { return sp.getString("fp", "pulse"); }
+          @JavascriptInterface public void setFp(String a) {
+              sp.edit().putString("fp", a).apply();
+              runOnUiThread(() -> applyFp());
+          }
               }
 
               @Override protected void onCreate(Bundle b) {
@@ -151,7 +214,15 @@ jobs:
                   lock.setVisibility(View.GONE);
                   lock.setBackgroundColor(Color.BLACK);
                   lock.setClickable(true);
-                  lock.setOnClickListener(v -> authenticate());
+                  final float[] y0 = new float[1];
+          lock.setOnTouchListener((v, e) -> {
+              if (e.getAction() == MotionEvent.ACTION_DOWN) y0[0] = e.getY();
+              else if (e.getAction() == MotionEvent.ACTION_UP) {
+                  float dy = y0[0] - e.getY();
+                  if (dy > 120 || Math.abs(dy) < 20) authenticate();
+              }
+              return true;
+          });
 
                   ImageView img = new ImageView(this);
                   img.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -179,13 +250,19 @@ jobs:
                   lock.addView(col, lp);
 
                   hint = new TextView(this);
-                  hint.setText("Barmaq izi ilə aç (toxun)");
+                  hint.setText("Yuxarı sürüşdür");
                   hint.setTextColor(Color.argb(200, 255, 255, 255));
                   hint.setTextSize(15);
                   hint.setGravity(Gravity.CENTER);
                   FrameLayout.LayoutParams hp = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
                   hp.bottomMargin = 120;
                   lock.addView(hint, hp);
+
+          fp = new FpView(this);
+          FrameLayout.LayoutParams fpp = new FrameLayout.LayoutParams(200, 200, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+          fpp.bottomMargin = 220;
+          lock.addView(fp, fpp);
+          applyFp();
               }
 
               private void showLock() {
@@ -200,6 +277,7 @@ jobs:
                   lock.setScaleX(1f);
                   lock.setScaleY(1f);
                   lock.setVisibility(View.VISIBLE);
+          applyFp();
               }
 
               private void unlock() {
@@ -228,7 +306,7 @@ jobs:
                       }
                       @Override public void onAuthenticationError(int code, CharSequence msg) {
                           prompting = false;
-                          hint.setText(msg + " — yenidən toxun");
+                          hint.setText("Yenidən yuxarı sürüşdür");
                       }
                   });
               }
