@@ -67,13 +67,22 @@ jobs:
           package az.fars.launcher;
 
           import android.app.Activity;
-          import android.app.AlertDialog;
           import android.content.Intent;
           import android.content.pm.PackageManager;
           import android.content.pm.ResolveInfo;
+          import android.graphics.Bitmap;
+          import android.graphics.Canvas;
+          import android.graphics.drawable.Drawable;
           import android.os.Bundle;
+          import android.provider.Settings;
+          import android.util.Base64;
+          import android.webkit.JavascriptInterface;
           import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+          import java.io.ByteArrayOutputStream;
           import java.util.List;
+          import java.util.Scanner;
+          import org.json.JSONArray;
 
           public class MainActivity extends Activity {
               private WebView web;
@@ -83,32 +92,88 @@ jobs:
                   web = new WebView(this);
                   web.getSettings().setJavaScriptEnabled(true);
                   web.getSettings().setDomStorageEnabled(true);
-                  web.setOnLongClickListener(v -> { showApps(); return true; });
+                  web.addJavascriptInterface(new Bridge(), "Android");
+                  web.setWebViewClient(new WebViewClient() {
+                      @Override public void onPageFinished(WebView v, String url) {
+                          try (Scanner s = new Scanner(getAssets().open("real.js"), "UTF-8")) {
+                              v.evaluateJavascript(s.useDelimiter("\\A").next(), null);
+                          } catch (Exception e) { throw new RuntimeException(e); }
+                      }
+                  });
                   setContentView(web);
                   web.loadUrl("file:///android_asset/index.html");
               }
 
-              private void showApps() {
-                  PackageManager pm = getPackageManager();
-                  Intent q = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
-                  List<ResolveInfo> list = pm.queryIntentActivities(q, 0);
-                  list.sort(new ResolveInfo.DisplayNameComparator(pm));
-                  CharSequence[] names = new CharSequence[list.size()];
-                  for (int i = 0; i < names.length; i++) names[i] = list.get(i).loadLabel(pm);
-                  new AlertDialog.Builder(this).setItems(names, (d, i) -> {
-                      Intent open = pm.getLaunchIntentForPackage(list.get(i).activityInfo.packageName);
-                      if (open != null) startActivity(open);
-                  }).show();
+              private String png(Drawable d) {
+                  Bitmap bm = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888);
+                  d.setBounds(0, 0, 128, 128);
+                  d.draw(new Canvas(bm));
+                  ByteArrayOutputStream out = new ByteArrayOutputStream();
+                  bm.compress(Bitmap.CompressFormat.PNG, 100, out);
+                  return "data:image/png;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
+              }
+
+              class Bridge {
+                  @JavascriptInterface public String apps() {
+                      PackageManager pm = getPackageManager();
+                      Intent q = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+                      List<ResolveInfo> list = pm.queryIntentActivities(q, 0);
+                      list.sort(new ResolveInfo.DisplayNameComparator(pm));
+                      JSONArray all = new JSONArray();
+                      for (ResolveInfo r : list) {
+                          String p = r.activityInfo.packageName;
+                          if (p.equals(getPackageName()) || p.equals("com.android.settings")) continue;
+                          all.put(new JSONArray().put(r.loadLabel(pm).toString()).put(p).put(png(r.loadIcon(pm))));
+                      }
+                      return all.toString();
+                  }
+
+                  @JavascriptInterface public String settingsIcon() {
+                      try { return png(getPackageManager().getActivityIcon(new Intent(Settings.ACTION_SETTINGS))); }
+                      catch (PackageManager.NameNotFoundException e) { return png(getPackageManager().getDefaultActivityIcon()); }
+                  }
+
+                  @JavascriptInterface public void open(String p) {
+                      runOnUiThread(() -> {
+                          Intent i = p.equals("settings") ? new Intent(Settings.ACTION_SETTINGS)
+                                  : getPackageManager().getLaunchIntentForPackage(p);
+                          if (i != null) startActivity(i);
+                      });
+                  }
               }
 
               private void closeApps() {
-                  web.evaluateJavascript("document.querySelectorAll('.app').forEach(a=>a.close())", null);
+                  web.evaluateJavascript("document.querySelectorAll('.app,#go').forEach(a=>a.close?a.close():a.remove())", null);
+              }
+
+              @Override protected void onRestart() {
+                  super.onRestart();
+                  web.evaluateJavascript("window.refreshApps&&refreshApps()", null);
               }
 
               @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); closeApps(); }
 
               @Override public void onBackPressed() { closeApps(); }
           }
+          EOF
+          cat > app/src/main/assets/real.js <<'EOF'
+          (()=>{if(!window.Android||window.realDone)return;window.realDone=1;
+          const st=document.createElement('style');st.textContent='html,body{height:100%}main{height:100%}main #grid{flex:1;min-height:0;overflow-y:auto;align-content:start}#msg{display:none}#grid button{overflow-wrap:anywhere;line-height:1.15}#go{position:fixed;z-index:6;display:grid;place-items:center;background:#1c2150}#go img{width:72px;height:72px}';document.head.append(st);
+          let list=JSON.parse(Android.apps());
+          function launch(icon,src,pkg){const r=icon.getBoundingClientRect(),d=document.createElement('div');d.id='go';d.innerHTML='<img src="'+src+'">';document.body.append(d);
+            d.animate([{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px',borderRadius:'22px'},{left:0,top:0,width:innerWidth+'px',height:innerHeight+'px',borderRadius:'44px'}],{duration:320,easing:'cubic-bezier(.2,1,.25,1)',fill:'forwards'}).onfinish=()=>{Android.open(pkg);setTimeout(()=>d.remove(),600)}}
+          function tile(name,src,click){const b=document.createElement('button'),i=document.createElement('i'),m=document.createElement('img');m.className='ic';m.src=src;i.append(m);b.append(i,name);b.onclick=()=>click(i);g.append(b)}
+          window.draw=()=>{const s=q.value.toLocaleLowerCase(),en=window.lang;g.textContent='';
+            const mine=en?'Launcher settings':'Launcher ayarları',ph=en?'Phone settings':'Telefon ayarları';
+            if(mine.toLocaleLowerCase().includes(s))tile(mine,IMG[11],i=>open('Ayarlar','Σ','',i));
+            if(ph.toLocaleLowerCase().includes(s))tile(ph,Android.settingsIcon(),i=>launch(i,Android.settingsIcon(),'settings'));
+            list.filter(a=>a[0].toLocaleLowerCase().includes(s)).forEach(a=>tile(a[0],a[2],i=>launch(i,a[2],a[1])))};
+          q.oninput=()=>draw();
+          window.refreshApps=()=>{list=JSON.parse(Android.apps());draw()};
+          const old=window.applyLang;window.applyLang=c=>{localStorage.setItem('lang',c);old(c);draw()};
+          const saved=localStorage.getItem('lang');
+          if(saved){document.getElementById('setup')?.remove();document.getElementById('hello')?.remove();document.querySelector('main').inert=false;document.documentElement.lang=saved;old(saved)}
+          draw();})();
           EOF
       - run: gradle assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
