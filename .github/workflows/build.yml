@@ -17,6 +17,7 @@ jobs:
           mkdir -p app/src/main/java/az/fars/launcher app/src/main/assets
           cp *.html app/src/main/assets/index.html
           cp lock.jpg app/src/main/assets/lock.jpg
+          sed -i 's/Fars UI 1\.20/Fars UI 1.45/g' app/src/main/assets/index.html
           cat > settings.gradle <<'EOF'
           pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
           dependencyResolutionManagement { repositories { google(); mavenCentral() } }
@@ -32,8 +33,8 @@ jobs:
                   applicationId 'az.fars.launcher'
                   minSdk 28
                   targetSdk 34
-                  versionCode 6
-                  versionName '1.70'
+                  versionCode 7
+                  versionName '1.45'
               }
           }
           EOF
@@ -149,12 +150,28 @@ jobs:
                       sp.edit().putInt("fpb", px).apply();
                       runOnUiThread(() -> refreshFp());
                   }
+                  @JavascriptInterface public boolean getAnimOn() { return !sp.getString("animOn", "on").equals("off"); }
+                  @JavascriptInterface public int getAnimSpeed() { return speed(); }
+                  @JavascriptInterface public int getIconScale() { return iconScale(); }
+                  @JavascriptInterface public boolean getHideNames() { return sp.getString("hideNames", "off").equals("on"); }
                   @JavascriptInterface public void openSettings() { runOnUiThread(() -> openSettingsPanel()); }
                   @JavascriptInterface public void openCustomize() { runOnUiThread(() -> showCustomizePreview()); }
                   @JavascriptInterface public void openControlCenter() { runOnUiThread(() -> cc.open()); }
               }
 
               // ---------- helpers ----------
+              private int speed() {
+                  try { return Integer.parseInt(sp.getString("animSpeed", "100")); } catch (Exception e) { return 100; }
+              }
+              private int iconScale() {
+                  try { return Integer.parseInt(sp.getString("iconScale", "100")); } catch (Exception e) { return 100; }
+              }
+              private boolean animOn() { return !sp.getString("animOn", "on").equals("off"); }
+              private long dur(long base) { return animOn() ? Math.max(1, base * 100 / speed()) : 0; }
+              private void applyWebStyle() {
+                  if (web != null) web.evaluateJavascript("window.__farsApply&&window.__farsApply()", null);
+              }
+
               private int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density); }
 
               private GradientDrawable rounded(int color, int r) {
@@ -508,13 +525,13 @@ jobs:
                   customizing = true;
                   sheet.setVisibility(View.VISIBLE);
                   sheet.setTranslationY(dp(400));
-                  sheet.animate().translationY(0f).setDuration(260);
+                  sheet.animate().translationY(0f).setDuration(dur(260));
                   hint.setText("Saatın rəngini, şriftini və ölçüsünü dəyiş");
               }
 
               private void exitCustomize() {
                   customizing = false;
-                  sheet.animate().translationY(dp(400)).setDuration(220).withEndAction(() -> sheet.setVisibility(View.GONE));
+                  sheet.animate().translationY(dp(400)).setDuration(dur(220)).withEndAction(() -> sheet.setVisibility(View.GONE));
                   if (previewOnly) {
                       previewOnly = false;
                       lock.setVisibility(View.GONE);
@@ -529,8 +546,8 @@ jobs:
                   stopListening();
                   String a = sp.getString("anim", "slide");
                   Runnable end = () -> { lock.setVisibility(View.GONE); locked = false; };
-                  if (a.equals("none")) { end.run(); return; }
-                  ViewPropertyAnimator p = lock.animate().setDuration(350);
+                  if (a.equals("none") || !animOn()) { end.run(); return; }
+                  ViewPropertyAnimator p = lock.animate().setDuration(dur(350));
                   if (a.equals("fade")) p.alpha(0f);
                   else if (a.equals("zoom")) p.alpha(0f).scaleX(1.3f).scaleY(1.3f);
                   else p.translationY(-lock.getHeight());
@@ -638,6 +655,20 @@ jobs:
                   chipRow(box, "Kilid açılış animasiyası", "anim", "slide",
                       new String[]{"slide", "fade", "zoom", "none"},
                       new String[]{"Slide", "Fade", "Zoom", "Yoxdur"}, null);
+
+                  TextView ah = txt("Animasiyalar (One UI 7 tərzi)", 16, Color.WHITE, true);
+                  ah.setPadding(0, dp(24), 0, 0);
+                  box.addView(ah);
+                  chipRow(box, "Animasiyalar", "animOn", "on",
+                      new String[]{"on", "off"}, new String[]{"Açıq", "Bağlı"}, () -> applyWebStyle());
+                  chipRow(box, "Animasiya sürəti", "animSpeed", "100",
+                      new String[]{"50", "75", "100", "150", "200"},
+                      new String[]{"Çox yavaş", "Yavaş", "Normal", "Sürətli", "Çox sürətli"}, () -> applyWebStyle());
+                  chipRow(box, "İkon ölçüsü", "iconScale", "100",
+                      new String[]{"80", "90", "100", "115", "130"},
+                      new String[]{"Kiçik", "Orta-kiçik", "Normal", "Böyük", "Çox böyük"}, () -> applyWebStyle());
+                  chipRow(box, "İkon adları", "hideNames", "off",
+                      new String[]{"off", "on"}, new String[]{"Göstər", "Gizlət"}, () -> applyWebStyle());
 
                   TextView pl = txt("Barmaq izi ikonunun yeri (aşağıdan)", 13, Color.argb(180, 255, 255, 255), false);
                   pl.setPadding(0, dp(16), 0, dp(4));
@@ -1378,7 +1409,38 @@ jobs:
               });
             }
 
-            setInterval(inject, 600);
+            function fixVersion() {
+              var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+              var n;
+              while ((n = w.nextNode())) {
+                if (/Fars UI\s*1\.20/.test(n.nodeValue)) n.nodeValue = n.nodeValue.replace(/Fars UI(\s*)1\.20/g, "Fars UI$11.45");
+              }
+            }
+
+            window.__farsApply = function () {
+              if (!window.Android) return;
+              var on = Android.getAnimOn();
+              var sp = Android.getAnimSpeed() / 100;
+              var sc = Android.getIconScale() / 100;
+              var hide = Android.getHideNames();
+              var st = document.getElementById("fars-style");
+              if (!st) { st = document.createElement("style"); st.id = "fars-style"; document.head.appendChild(st); }
+              var css = "";
+              if (!on) css += "*,*::before,*::after{transition:none!important;animation:none!important;}";
+              css += "[class*='icon' i]:not(svg):not(path){transform:scale(" + sc + ");transform-origin:center;}";
+              if (hide) css += "[class*='label' i],[class*='app-name' i],[class*='appname' i],.app-title{display:none!important;}";
+              st.textContent = css;
+              window.__farsSpeed = on ? sp : 1;
+            };
+
+            setInterval(function () {
+              if (!document.getAnimations) return;
+              var r = window.__farsSpeed || 1;
+              document.getAnimations().forEach(function (a) { if (a.playbackRate !== r) a.playbackRate = r; });
+            }, 100);
+
+            setInterval(function () { fixVersion(); inject(); }, 600);
+            setTimeout(window.__farsApply, 300);
           })();
           EOF
       - run: gradle assembleDebug --no-daemon
