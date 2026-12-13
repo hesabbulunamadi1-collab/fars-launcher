@@ -250,6 +250,10 @@ jobs:
                   setTurnScreenOn(true);
                   getWindow().addFlags(WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD);
                   sp = getSharedPreferences("fars", MODE_PRIVATE);
+                  getWindow().addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+                  getWindow().setStatusBarColor(Color.TRANSPARENT);
+                  if (android.os.Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
+                  else getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
 
                   FrameLayout root = new FrameLayout(this);
                   web = new WebView(this);
@@ -1456,7 +1460,7 @@ jobs:
                   int sb = 0;
                   int rid = c.getResources().getIdentifier("status_bar_height", "dimen", "android");
                   if (rid > 0) sb = c.getResources().getDimensionPixelSize(rid);
-                  lp.topMargin = Math.max(dp(8), sb / 3);
+                  lp.topMargin = Math.max(dp(4), (sb - ch) / 2);
                   pill.setLayoutParams(lp);
               }
 
@@ -1483,6 +1487,7 @@ jobs:
                   listener = new ComponentName(ctx, FarsNotifService.class);
                   msm = (MediaSessionManager) ctx.getSystemService(Context.MEDIA_SESSION_SERVICE);
                   onListenerConnected();
+                  refresh();
               }
 
               public void stop() {
@@ -1616,7 +1621,16 @@ jobs:
                   bPrev.setVisibility(View.GONE); bPlay.setVisibility(View.GONE); bNext.setVisibility(View.GONE);
                   if (musicPlaying) compact("🎵", "▮▮▮", Color.rgb(48, 209, 88));
                   else if (torchOn) compact("🔦", "●", Color.rgb(255, 214, 10));
-                  else hide();
+                  else idle();
+              }
+
+              private void idle() {
+                  icon.setText("");
+                  right.setText("");
+                  col.setVisibility(View.GONE);
+                  reveal();
+                  resize(cw, ch);
+                  expanded = false;
               }
 
               private void compact(String ic, String r, int color) {
