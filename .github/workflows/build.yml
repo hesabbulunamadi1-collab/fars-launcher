@@ -67,6 +67,13 @@ jobs:
                   <category android:name="android.intent.category.DEFAULT"/>
                 </intent-filter>
               </activity>
+              <service android:name=".FarsNotifService" android:exported="true"
+                  android:label="Fars UI Dynamic Island"
+                  android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+                <intent-filter>
+                  <action android:name="android.service.notification.NotificationListenerService"/>
+                </intent-filter>
+              </service>
             </application>
           </manifest>
           EOF
@@ -118,6 +125,7 @@ jobs:
               private TextClock dateTv;
               private TextView hint;
               private FpView fp;
+              private DynamicIsland island;
               private SharedPreferences sp;
               private boolean locked = false, prompting = false, customizing = false, previewOnly = false, listening = false;
               private FingerprintManager fm;
@@ -265,6 +273,11 @@ jobs:
                   buildLock();
                   root.addView(lock, new FrameLayout.LayoutParams(-1, -1));
 
+                  island = new DynamicIsland(this);
+                  root.addView(island.getView());
+                  FarsNotifService.island = island;
+                  island.start();
+
                   setContentView(root);
                   web.loadUrl("file:///android_asset/index.html");
 
@@ -279,6 +292,8 @@ jobs:
               @Override protected void onDestroy() {
                   super.onDestroy();
                   try { unregisterReceiver(screenRx); } catch (Exception e) { }
+                  FarsNotifService.island = null;
+                  if (island != null) island.stop();
               }
 
               @Override protected void onNewIntent(Intent i) {
@@ -655,6 +670,19 @@ jobs:
                   chipRow(box, "Kilid açılış animasiyası", "anim", "slide",
                       new String[]{"slide", "fade", "zoom", "none"},
                       new String[]{"Slide", "Fade", "Zoom", "Yoxdur"}, null);
+
+                  TextView ih = txt("Dynamic Island", 16, Color.WHITE, true);
+                  ih.setPadding(0, dp(24), 0, 0);
+                  box.addView(ih);
+                  chipRow(box, "Dynamic Island", "island", "on",
+                      new String[]{"on", "off"}, new String[]{"Açıq", "Bağlı"}, () -> { if (island != null) island.onSettingChanged(); });
+                  TextView perm = txt("🔔  Bildiriş icazəsi ver (mesaj və musiqi üçün)", 15, Color.WHITE, false);
+                  perm.setPadding(dp(18), dp(14), dp(18), dp(14));
+                  perm.setBackground(rounded(Color.argb(60, 255, 255, 255), dp(18)));
+                  perm.setOnClickListener(v -> startActivity(new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
+                  LinearLayout.LayoutParams pml = new LinearLayout.LayoutParams(-1, -2);
+                  pml.topMargin = dp(12);
+                  box.addView(perm, pml);
 
                   TextView ah = txt("Animasiyalar (One UI 7 tərzi)", 16, Color.WHITE, true);
                   ah.setPadding(0, dp(24), 0, 0);
@@ -1300,6 +1328,369 @@ jobs:
                       c.drawPath(out, fill);
                   }
                   c.restore();
+              }
+          }
+          EOF
+          cat > app/src/main/java/az/fars/launcher/DynamicIsland.java <<'EOF'
+          package az.fars.launcher;
+
+          import android.app.Notification;
+          import android.animation.ValueAnimator;
+          import android.content.BroadcastReceiver;
+          import android.content.ComponentName;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.IntentFilter;
+          import android.content.SharedPreferences;
+          import android.content.pm.PackageManager;
+          import android.graphics.Color;
+          import android.graphics.Typeface;
+          import android.graphics.drawable.GradientDrawable;
+          import android.hardware.camera2.CameraManager;
+          import android.media.MediaMetadata;
+          import android.media.session.MediaController;
+          import android.media.session.MediaSessionManager;
+          import android.media.session.PlaybackState;
+          import android.os.BatteryManager;
+          import android.os.Handler;
+          import android.os.Looper;
+          import android.service.notification.StatusBarNotification;
+          import android.text.TextUtils;
+          import android.view.Gravity;
+          import android.view.View;
+          import android.view.animation.OvershootInterpolator;
+          import android.widget.FrameLayout;
+          import android.widget.LinearLayout;
+          import android.widget.TextView;
+          import java.util.ArrayList;
+          import java.util.List;
+
+          public class DynamicIsland {
+              private final Context ctx;
+              private final SharedPreferences sp;
+              private final Handler h = new Handler(Looper.getMainLooper());
+              private final LinearLayout pill;
+              private final TextView icon, title, sub, right, bPrev, bPlay, bNext;
+              private final LinearLayout col;
+              private final int cw, ch, ew, eh;
+              private boolean shown = false, expanded = false, transientOn = false;
+              private boolean torchOn = false, musicPlaying = false;
+              private String lastTrack = "", musicTitle = "", musicArtist = "";
+              private MediaController mc;
+              private final List<MediaController> ctrls = new ArrayList<>();
+              private final List<MediaController.Callback> cbs = new ArrayList<>();
+              private MediaSessionManager msm;
+              private ComponentName listener;
+              private ValueAnimator sizeAnim;
+              private Runnable endTransient = new Runnable() { @Override public void run() { transientOn = false; refresh(); } };
+
+              private int dp(int v) { return (int) (v * ctx.getResources().getDisplayMetrics().density); }
+
+              private TextView tv(String s, int size, int color, boolean bold) {
+                  TextView t = new TextView(ctx);
+                  t.setText(s);
+                  t.setTextSize(size);
+                  t.setTextColor(color);
+                  if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
+                  t.setSingleLine(true);
+                  t.setEllipsize(TextUtils.TruncateAt.END);
+                  return t;
+              }
+
+              public DynamicIsland(Context c) {
+                  ctx = c;
+                  sp = c.getSharedPreferences("fars", Context.MODE_PRIVATE);
+                  int sw = c.getResources().getDisplayMetrics().widthPixels;
+                  cw = dp(126); ch = dp(36);
+                  ew = Math.min(sw - dp(24), dp(360)); eh = dp(76);
+
+                  pill = new LinearLayout(c);
+                  pill.setOrientation(LinearLayout.HORIZONTAL);
+                  pill.setGravity(Gravity.CENTER_VERTICAL);
+                  pill.setPadding(dp(14), 0, dp(14), 0);
+                  GradientDrawable bg = new GradientDrawable();
+                  bg.setColor(Color.BLACK);
+                  bg.setCornerRadius(dp(40));
+                  pill.setBackground(bg);
+                  pill.setElevation(dp(8));
+                  pill.setVisibility(View.GONE);
+
+                  icon = tv("", 20, Color.WHITE, false);
+                  pill.addView(icon);
+
+                  col = new LinearLayout(c);
+                  col.setOrientation(LinearLayout.VERTICAL);
+                  col.setPadding(dp(12), 0, dp(8), 0);
+                  title = tv("", 15, Color.WHITE, true);
+                  sub = tv("", 13, Color.argb(180, 255, 255, 255), false);
+                  col.addView(title);
+                  col.addView(sub);
+                  pill.addView(col, new LinearLayout.LayoutParams(0, -2, 1f));
+
+                  right = tv("", 14, Color.WHITE, true);
+                  LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-2, -2);
+                  rl.leftMargin = dp(8);
+                  View spacer = new View(c);
+                  pill.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
+                  pill.addView(right, rl);
+
+                  bPrev = tv("⏮", 20, Color.WHITE, false);
+                  bPlay = tv("⏯", 20, Color.WHITE, false);
+                  bNext = tv("⏭", 20, Color.WHITE, false);
+                  for (TextView b : new TextView[]{bPrev, bPlay, bNext}) {
+                      b.setPadding(dp(6), dp(6), dp(6), dp(6));
+                      b.setVisibility(View.GONE);
+                      pill.addView(b);
+                  }
+                  bPrev.setOnClickListener(v -> { if (mc != null) mc.getTransportControls().skipToPrevious(); });
+                  bNext.setOnClickListener(v -> { if (mc != null) mc.getTransportControls().skipToNext(); });
+                  bPlay.setOnClickListener(v -> {
+                      if (mc == null) return;
+                      if (musicPlaying) mc.getTransportControls().pause(); else mc.getTransportControls().play();
+                  });
+                  pill.setOnClickListener(v -> {
+                      if (!expanded && (musicPlaying || !musicTitle.isEmpty())) showTransient("🎵", musicTitle, musicArtist, true, 5000);
+                  });
+
+                  FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(cw, ch, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+                  int sb = 0;
+                  int rid = c.getResources().getIdentifier("status_bar_height", "dimen", "android");
+                  if (rid > 0) sb = c.getResources().getDimensionPixelSize(rid);
+                  lp.topMargin = Math.max(dp(8), sb / 3);
+                  pill.setLayoutParams(lp);
+              }
+
+              public View getView() { return pill; }
+
+              private boolean enabled() { return !sp.getString("island", "on").equals("off"); }
+
+              public void onSettingChanged() { if (!enabled()) hideNow(); else refresh(); }
+
+              public void start() {
+                  try {
+                      CameraManager cm = (CameraManager) ctx.getSystemService(Context.CAMERA_SERVICE);
+                      cm.registerTorchCallback(new CameraManager.TorchCallback() {
+                          @Override public void onTorchModeChanged(String id, boolean on) {
+                              if (on == torchOn) return;
+                              torchOn = on;
+                              if (on) showTransient("🔦", "Fənər", "Açıqdır", false, 2200);
+                              else showTransient("🔦", "Fənər", "Söndürüldü", false, 1500);
+                          }
+                      }, h);
+                  } catch (Exception e) { }
+                  IntentFilter f = new IntentFilter(Intent.ACTION_POWER_CONNECTED);
+                  ctx.registerReceiver(power, f);
+                  listener = new ComponentName(ctx, FarsNotifService.class);
+                  msm = (MediaSessionManager) ctx.getSystemService(Context.MEDIA_SESSION_SERVICE);
+                  onListenerConnected();
+              }
+
+              public void stop() {
+                  try { ctx.unregisterReceiver(power); } catch (Exception e) { }
+                  clearCtrls();
+                  h.removeCallbacksAndMessages(null);
+              }
+
+              private final BroadcastReceiver power = new BroadcastReceiver() {
+                  @Override public void onReceive(Context c, Intent i) {
+                      Intent b = c.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+                      int lvl = -1;
+                      if (b != null) {
+                          int l = b.getIntExtra(BatteryManager.EXTRA_LEVEL, -1), s = b.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
+                          if (l >= 0 && s > 0) lvl = l * 100 / s;
+                      }
+                      showTransient("⚡", "Şarj olunur", lvl >= 0 ? lvl + "%" : "", false, 2500);
+                  }
+              };
+
+              // ---------- music ----------
+              public void onListenerConnected() {
+                  h.post(() -> {
+                      try {
+                          msm.addOnActiveSessionsChangedListener(list -> bindSessions(list), listener, h);
+                          bindSessions(msm.getActiveSessions(listener));
+                      } catch (SecurityException e) { }
+                  });
+              }
+
+              private void clearCtrls() {
+                  for (int i = 0; i < ctrls.size(); i++) {
+                      try { ctrls.get(i).unregisterCallback(cbs.get(i)); } catch (Exception e) { }
+                  }
+                  ctrls.clear();
+                  cbs.clear();
+              }
+
+              private void bindSessions(List<MediaController> list) {
+                  clearCtrls();
+                  if (list != null) {
+                      for (MediaController c : list) {
+                          MediaController.Callback cb = new MediaController.Callback() {
+                              @Override public void onPlaybackStateChanged(PlaybackState s) { evalMusic(); }
+                              @Override public void onMetadataChanged(MediaMetadata m) { evalMusic(); }
+                          };
+                          c.registerCallback(cb, h);
+                          ctrls.add(c);
+                          cbs.add(cb);
+                      }
+                  }
+                  evalMusic();
+              }
+
+              private void evalMusic() {
+                  MediaController pick = null;
+                  for (MediaController c : ctrls) {
+                      PlaybackState s = c.getPlaybackState();
+                      if (s != null && s.getState() == PlaybackState.STATE_PLAYING) { pick = c; break; }
+                  }
+                  boolean was = musicPlaying;
+                  musicPlaying = pick != null;
+                  MediaController src = pick != null ? pick : (ctrls.isEmpty() ? null : ctrls.get(0));
+                  mc = src;
+                  if (src != null) {
+                      MediaMetadata m = src.getMetadata();
+                      if (m != null) {
+                          CharSequence t = m.getText(MediaMetadata.METADATA_KEY_TITLE);
+                          CharSequence a = m.getText(MediaMetadata.METADATA_KEY_ARTIST);
+                          musicTitle = t != null ? t.toString() : "Mahnı";
+                          musicArtist = a != null ? a.toString() : "";
+                      }
+                  }
+                  String key = musicTitle + "|" + musicArtist;
+                  if (musicPlaying && (!was || !key.equals(lastTrack))) {
+                      lastTrack = key;
+                      showTransient("🎵", musicTitle, musicArtist, true, 3500);
+                  } else {
+                      if (!musicPlaying) lastTrack = "";
+                      refresh();
+                  }
+              }
+
+              // ---------- notifications ----------
+              public void onNotification(StatusBarNotification sbn) {
+                  h.post(() -> {
+                      if (!enabled()) return;
+                      Notification n = sbn.getNotification();
+                      if (n == null || sbn.getPackageName().equals(ctx.getPackageName())) return;
+                      if ((n.flags & Notification.FLAG_GROUP_SUMMARY) != 0 || sbn.isOngoing()) return;
+                      String cat = n.category;
+                      if (Notification.CATEGORY_TRANSPORT.equals(cat) || Notification.CATEGORY_SERVICE.equals(cat)
+                          || Notification.CATEGORY_PROGRESS.equals(cat) || Notification.CATEGORY_SYSTEM.equals(cat)) return;
+                      CharSequence t = n.extras.getCharSequence(Notification.EXTRA_TITLE);
+                      CharSequence x = n.extras.getCharSequence(Notification.EXTRA_TEXT);
+                      String app = "";
+                      try {
+                          PackageManager pm = ctx.getPackageManager();
+                          app = pm.getApplicationLabel(pm.getApplicationInfo(sbn.getPackageName(), 0)).toString();
+                      } catch (Exception e) { }
+                      String ic = Notification.CATEGORY_CALL.equals(cat) ? "📞"
+                          : (Notification.CATEGORY_MESSAGE.equals(cat) ? "💬" : "🔔");
+                      showTransient(ic, t != null && t.length() > 0 ? t.toString() : app,
+                          x != null ? x.toString() : app, false, 4500);
+                  });
+              }
+
+              // ---------- display ----------
+              private void showTransient(String ic, String t, String s, boolean controls, long ms) {
+                  if (!enabled()) return;
+                  transientOn = true;
+                  icon.setText(ic);
+                  title.setText(t);
+                  sub.setText(s);
+                  sub.setVisibility(s == null || s.isEmpty() ? View.GONE : View.VISIBLE);
+                  right.setText("");
+                  int vis = controls ? View.VISIBLE : View.GONE;
+                  bPrev.setVisibility(vis); bPlay.setVisibility(vis); bNext.setVisibility(vis);
+                  bPlay.setText(musicPlaying ? "⏸" : "▶");
+                  col.setVisibility(View.VISIBLE);
+                  reveal();
+                  resize(ew, eh);
+                  expanded = true;
+                  h.removeCallbacks(endTransient);
+                  h.postDelayed(endTransient, ms);
+              }
+
+              private void refresh() {
+                  if (!enabled()) { hideNow(); return; }
+                  if (transientOn) return;
+                  bPrev.setVisibility(View.GONE); bPlay.setVisibility(View.GONE); bNext.setVisibility(View.GONE);
+                  if (musicPlaying) compact("🎵", "▮▮▮", Color.rgb(48, 209, 88));
+                  else if (torchOn) compact("🔦", "●", Color.rgb(255, 214, 10));
+                  else hide();
+              }
+
+              private void compact(String ic, String r, int color) {
+                  icon.setText(ic);
+                  right.setText(r);
+                  right.setTextColor(color);
+                  col.setVisibility(View.GONE);
+                  reveal();
+                  resize(cw, ch);
+                  expanded = false;
+              }
+
+              private void reveal() {
+                  if (shown) return;
+                  shown = true;
+                  pill.animate().cancel();
+                  pill.setVisibility(View.VISIBLE);
+                  pill.setAlpha(0f);
+                  pill.setScaleX(0.5f);
+                  pill.setScaleY(0.5f);
+                  pill.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(320)
+                      .setInterpolator(new OvershootInterpolator(1.4f));
+              }
+
+              private void hide() {
+                  if (!shown) return;
+                  shown = false;
+                  expanded = false;
+                  pill.animate().cancel();
+                  pill.animate().alpha(0f).scaleX(0.5f).scaleY(0.5f).setDuration(220)
+                      .withEndAction(() -> { if (!shown) pill.setVisibility(View.GONE); });
+              }
+
+              private void hideNow() {
+                  h.removeCallbacks(endTransient);
+                  transientOn = false;
+                  shown = false;
+                  expanded = false;
+                  pill.animate().cancel();
+                  pill.setVisibility(View.GONE);
+              }
+
+              private void resize(int tw, int th) {
+                  final android.view.ViewGroup.LayoutParams lp = pill.getLayoutParams();
+                  final int w0 = lp.width, h0 = lp.height;
+                  if (sizeAnim != null) sizeAnim.cancel();
+                  sizeAnim = ValueAnimator.ofFloat(0f, 1f);
+                  sizeAnim.setDuration(420);
+                  sizeAnim.setInterpolator(new OvershootInterpolator(1.2f));
+                  sizeAnim.addUpdateListener(a -> {
+                      float f = (float) a.getAnimatedValue();
+                      lp.width = (int) (w0 + (tw - w0) * f);
+                      lp.height = (int) (h0 + (th - h0) * f);
+                      pill.setLayoutParams(lp);
+                  });
+                  sizeAnim.start();
+              }
+          }
+          EOF
+          cat > app/src/main/java/az/fars/launcher/FarsNotifService.java <<'EOF'
+          package az.fars.launcher;
+
+          import android.service.notification.NotificationListenerService;
+          import android.service.notification.StatusBarNotification;
+
+          public class FarsNotifService extends NotificationListenerService {
+              public static DynamicIsland island;
+
+              @Override public void onNotificationPosted(StatusBarNotification sbn) {
+                  if (island != null) island.onNotification(sbn);
+              }
+
+              @Override public void onListenerConnected() {
+                  if (island != null) island.onListenerConnected();
               }
           }
           EOF
