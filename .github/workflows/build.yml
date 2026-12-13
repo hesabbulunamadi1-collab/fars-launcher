@@ -32,8 +32,8 @@ jobs:
                   applicationId 'az.fars.launcher'
                   minSdk 28
                   targetSdk 34
-                  versionCode 5
-                  versionName '1.60'
+                  versionCode 6
+                  versionName '1.70'
               }
           }
           EOF
@@ -97,6 +97,7 @@ jobs:
           import android.view.WindowManager;
           import android.webkit.JavascriptInterface;
           import android.webkit.WebView;
+          import android.webkit.WebViewClient;
           import android.widget.FrameLayout;
           import android.widget.HorizontalScrollView;
           import android.widget.ImageView;
@@ -112,7 +113,8 @@ jobs:
               private FrameLayout lock, settings;
               private LinearLayout sheet;
               private ControlCenter cc;
-              private TextClock clock, dateTv;
+              private BigClock clock;
+              private TextClock dateTv;
               private TextView hint;
               private FpView fp;
               private SharedPreferences sp;
@@ -136,6 +138,11 @@ jobs:
                   @JavascriptInterface public void setFp(String a) {
                       sp.edit().putString("fp", a).apply();
                       runOnUiThread(() -> refreshFp());
+                  }
+                  @JavascriptInterface public String getFpMode() { return sp.getString("fpMode", "dialog"); }
+                  @JavascriptInterface public void setFpMode(String a) {
+                      sp.edit().putString("fpMode", a).apply();
+                      runOnUiThread(() -> stopListening());
                   }
                   @JavascriptInterface public int getFpPos() { return sp.getInt("fpb", 100); }
                   @JavascriptInterface public void setFpPos(int px) {
@@ -224,6 +231,11 @@ jobs:
                   web.getSettings().setJavaScriptEnabled(true);
                   web.getSettings().setDomStorageEnabled(true);
                   web.addJavascriptInterface(new Bridge(), "Android");
+                  web.setWebViewClient(new WebViewClient() {
+                      @Override public void onPageFinished(WebView v, String url) {
+                          web.evaluateJavascript(readAsset("inject.js"), null);
+                      }
+                  });
                   web.setOnLongClickListener(v -> { showApps(); return true; });
                   root.addView(web, new FrameLayout.LayoutParams(-1, -1));
 
@@ -304,19 +316,17 @@ jobs:
                   LinearLayout col = new LinearLayout(this);
                   col.setOrientation(LinearLayout.VERTICAL);
                   col.setGravity(Gravity.CENTER_HORIZONTAL);
-                  clock = new TextClock(this);
-                  clock.setFormat24Hour("HH:mm");
-                  clock.setFormat12Hour("HH:mm");
-                  clock.setGravity(Gravity.CENTER);
+                  clock = new BigClock(this);
                   dateTv = new TextClock(this);
-                  dateTv.setFormat24Hour("EEEE, d MMMM");
-                  dateTv.setFormat12Hour("EEEE, d MMMM");
-                  dateTv.setTextSize(18);
+                  dateTv.setFormat24Hour("EEE, d MMMM");
+                  dateTv.setFormat12Hour("EEE, d MMMM");
+                  dateTv.setTextSize(19);
+                  dateTv.setTypeface(Typeface.DEFAULT_BOLD);
                   dateTv.setGravity(Gravity.CENTER);
-                  col.addView(clock);
                   col.addView(dateTv);
+                  col.addView(clock, new LinearLayout.LayoutParams(-1, -2));
                   FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-1, -2, Gravity.TOP);
-                  lp.topMargin = dp(80);
+                  lp.topMargin = dp(56);
                   lock.addView(col, lp);
 
                   hint = txt("", 15, Color.argb(200, 255, 255, 255), false);
@@ -376,7 +386,7 @@ jobs:
                   hs.setHorizontalScrollBarEnabled(false);
                   LinearLayout sw = new LinearLayout(this);
                   hs.addView(sw);
-                  int[] cols = {0xFFFFFFFF, 0xFF000000, 0xFFFF6FA8, 0xFF5AD1FF, 0xFFB388FF, 0xFFFF9F43, 0xFF6EE7A0, 0xFFFFE066};
+                  int[] cols = {0xFFFFFFFF, 0xFF9CC9FF, 0xFF000000, 0xFFFF6FA8, 0xFF5AD1FF, 0xFFB388FF, 0xFFFF9F43, 0xFF6EE7A0, 0xFFFFE066};
                   for (int c : cols) {
                       View v = new View(this);
                       v.setBackground(oval(c));
@@ -387,25 +397,20 @@ jobs:
                   }
                   sheet.addView(hs);
 
-                  chipRow(sheet, "Şrift", "clockFont", "thin",
-                      new String[]{"thin", "bold", "serif", "mono"},
-                      new String[]{"Nazik", "Qalın", "Serif", "Mono"}, () -> applyClockStyle());
-
-                  TextView sl = txt("Ölçü", 13, Color.argb(180, 255, 255, 255), false);
-                  sl.setPadding(0, dp(16), 0, dp(4));
-                  sheet.addView(sl);
-                  SeekBar sb = new SeekBar(this);
-                  sb.setMax(60);
-                  sb.setProgress(sp.getInt("clockSize", 72) - 50);
-                  sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-                      @Override public void onProgressChanged(SeekBar s, int p, boolean user) {
-                          sp.edit().putInt("clockSize", p + 50).apply();
-                          applyClockStyle();
-                      }
-                      @Override public void onStartTrackingTouch(SeekBar s) { }
-                      @Override public void onStopTrackingTouch(SeekBar s) { }
+                  chipRow(sheet, "Şrift", "clockFont", "bold",
+                      new String[]{"bold", "thin", "serif", "mono"},
+                      new String[]{"Qalın", "Nazik", "Serif", "Mono"}, () -> applyClockStyle());
+                  chipRow(sheet, "Görünüş", "clockStyle", "glass",
+                      new String[]{"glass", "solid"},
+                      new String[]{"Şüşə", "Düz"}, () -> applyClockStyle());
+                  addSeek(sheet, "Saatın eni", 50, sp.getInt("clockW", 80) - 50, p -> {
+                      sp.edit().putInt("clockW", p + 50).apply();
+                      applyClockStyle();
                   });
-                  sheet.addView(sb);
+                  addSeek(sheet, "Saatın uzunluğu", 300, sp.getInt("clockH", 240) - 100, p -> {
+                      sp.edit().putInt("clockH", p + 100).apply();
+                      applyClockStyle();
+                  });
 
                   TextView done = txt("Bitdi", 16, Color.BLACK, true);
                   done.setGravity(Gravity.CENTER);
@@ -416,18 +421,46 @@ jobs:
                   sheet.addView(done, dl);
               }
 
+              private void addSeek(LinearLayout parent, String label, int max, int prog, java.util.function.IntConsumer cb) {
+                  TextView lb = txt(label, 13, Color.argb(180, 255, 255, 255), false);
+                  lb.setPadding(0, dp(14), 0, dp(2));
+                  parent.addView(lb);
+                  SeekBar sb = new SeekBar(this);
+                  sb.setMax(max);
+                  sb.setProgress(prog);
+                  sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                      @Override public void onProgressChanged(SeekBar s, int p, boolean user) { cb.accept(p); }
+                      @Override public void onStartTrackingTouch(SeekBar s) { }
+                      @Override public void onStopTrackingTouch(SeekBar s) { }
+                  });
+                  parent.addView(sb);
+              }
+
+              private String readAsset(String name) {
+                  try {
+                      java.io.InputStream in = getAssets().open(name);
+                      java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                      byte[] buf = new byte[4096];
+                      int n;
+                      while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+                      in.close();
+                      return bo.toString("UTF-8");
+                  } catch (Exception e) {
+                      return "";
+                  }
+              }
+
               private void applyClockStyle() {
                   int col = sp.getInt("clockColor", Color.WHITE);
-                  clock.setTextColor(col);
                   dateTv.setTextColor(col);
-                  clock.setTextSize(sp.getInt("clockSize", 72));
-                  String f = sp.getString("clockFont", "thin");
+                  String f = sp.getString("clockFont", "bold");
                   Typeface tf;
-                  if (f.equals("bold")) tf = Typeface.create("sans-serif-medium", Typeface.BOLD);
-                  else if (f.equals("serif")) tf = Typeface.SERIF;
-                  else if (f.equals("mono")) tf = Typeface.MONOSPACE;
-                  else tf = Typeface.create("sans-serif-thin", Typeface.NORMAL);
-                  clock.setTypeface(tf);
+                  if (f.equals("thin")) tf = Typeface.create("sans-serif-thin", Typeface.NORMAL);
+                  else if (f.equals("serif")) tf = Typeface.create(Typeface.SERIF, Typeface.BOLD);
+                  else if (f.equals("mono")) tf = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD);
+                  else tf = Typeface.create("sans-serif-black", Typeface.NORMAL);
+                  clock.configure(col, sp.getInt("clockW", 80) / 100f, sp.getInt("clockH", 240) / 100f,
+                      sp.getString("clockStyle", "glass").equals("glass"), tf);
               }
 
               private void refreshFp() {
@@ -1111,6 +1144,242 @@ jobs:
                   root.setVisibility(View.GONE);
               }
           }
+          EOF
+          cat > app/src/main/java/az/fars/launcher/BigClock.java <<'EOF'
+          package az.fars.launcher;
+
+          import android.content.Context;
+          import android.graphics.Canvas;
+          import android.graphics.Color;
+          import android.graphics.LinearGradient;
+          import android.graphics.Matrix;
+          import android.graphics.Paint;
+          import android.graphics.Path;
+          import android.graphics.RectF;
+          import android.graphics.Shader;
+          import android.graphics.Typeface;
+          import android.view.View;
+          import java.text.SimpleDateFormat;
+          import java.util.Date;
+          import java.util.Locale;
+
+          public class BigClock extends View {
+              private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+              private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+              private final Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
+              private final Path src = new Path();
+              private final Path out = new Path();
+              private final Matrix m = new Matrix();
+              private final RectF b = new RectF();
+              private int color = Color.WHITE;
+              private float widthFrac = 0.8f, stretch = 2.4f;
+              private boolean glass = true;
+              private String text = "";
+              private float outW = 0f, outH = 0f;
+              private final Runnable tick = new Runnable() {
+                  @Override public void run() {
+                      update();
+                      postDelayed(this, 1000);
+                  }
+              };
+
+              public BigClock(Context c) {
+                  super(c);
+                  fill.setStyle(Paint.Style.FILL);
+                  stroke.setStyle(Paint.Style.STROKE);
+                  stroke.setStrokeJoin(Paint.Join.ROUND);
+                  tp.setTypeface(Typeface.create("sans-serif-black", Typeface.NORMAL));
+                  update();
+              }
+
+              public void configure(int color, float widthFrac, float stretch, boolean glass, Typeface tf) {
+                  this.color = color;
+                  this.widthFrac = widthFrac;
+                  this.stretch = stretch;
+                  this.glass = glass;
+                  tp.setTypeface(tf);
+                  requestLayout();
+                  invalidate();
+              }
+
+              private void update() {
+                  String t = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date());
+                  if (!t.equals(text)) {
+                      text = t;
+                      requestLayout();
+                      invalidate();
+                  }
+              }
+
+              @Override protected void onAttachedToWindow() {
+                  super.onAttachedToWindow();
+                  update();
+                  removeCallbacks(tick);
+                  postDelayed(tick, 1000);
+              }
+
+              @Override protected void onDetachedFromWindow() {
+                  super.onDetachedFromWindow();
+                  removeCallbacks(tick);
+              }
+
+              private int alpha(int a) { return (color & 0x00FFFFFF) | (a << 24); }
+
+              private float pad() { return getResources().getDisplayMetrics().density * 12f; }
+
+              private void build(int w) {
+                  out.reset();
+                  outW = 0f;
+                  outH = 0f;
+                  if (text.isEmpty() || w <= 0) return;
+                  tp.setTextSize(200f);
+                  src.reset();
+                  tp.getTextPath(text, 0, text.length(), 0f, 0f, src);
+                  src.computeBounds(b, true);
+                  if (b.width() <= 0f || b.height() <= 0f) return;
+                  float sx = (w * widthFrac) / b.width();
+                  float sy = sx * stretch;
+                  m.reset();
+                  m.postTranslate(-b.left, -b.top);
+                  m.postScale(sx, sy);
+                  src.transform(m, out);
+                  outW = b.width() * sx;
+                  outH = b.height() * sy;
+              }
+
+              @Override protected void onMeasure(int ws, int hs) {
+                  int w = MeasureSpec.getSize(ws);
+                  build(w);
+                  setMeasuredDimension(w, (int) (outH + pad() * 2f));
+              }
+
+              @Override protected void onDraw(Canvas c) {
+                  if (outW <= 0f) return;
+                  c.save();
+                  c.translate((getWidth() - outW) / 2f, pad());
+                  if (glass) {
+                      fill.setShader(new LinearGradient(0f, 0f, 0f, outH, alpha(225), alpha(70), Shader.TileMode.CLAMP));
+                      c.drawPath(out, fill);
+                      stroke.setColor(alpha(235));
+                      stroke.setStrokeWidth(getResources().getDisplayMetrics().density * 2.5f);
+                      c.drawPath(out, stroke);
+                  } else {
+                      fill.setShader(null);
+                      fill.setColor(color);
+                      c.drawPath(out, fill);
+                  }
+                  c.restore();
+              }
+          }
+          EOF
+          cat > app/src/main/assets/inject.js <<'EOF'
+          (function () {
+            if (window.__farsInj) return;
+            window.__farsInj = true;
+            var FP = ["pulse", "ripple", "glow", "spin", "aurora", "static", "none"];
+            var FPL = { pulse: "Pulse", ripple: "Ripple", glow: "Glow", spin: "Spin", aurora: "Aurora", "static": "Sabit", none: "Gizli" };
+            var MD = ["dialog", "direct"];
+            var MDL = { dialog: "Pəncərə", direct: "Sensor" };
+            var AN = ["slide", "fade", "zoom", "none"];
+            var ANL = { slide: "Slide", fade: "Fade", zoom: "Zoom", none: "Yoxdur" };
+
+            function findText(t) {
+              var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+              var n;
+              while ((n = w.nextNode())) {
+                if (n.nodeValue.trim() === t) return n;
+              }
+              return null;
+            }
+
+            function rowOf(node) {
+              var el = node.parentElement;
+              var W = window.innerWidth;
+              while (el && el !== document.body) {
+                var r = el.getBoundingClientRect();
+                if (r.width > W * 0.8) return el;
+                el = el.parentElement;
+              }
+              return null;
+            }
+
+            function texts(c) {
+              var w = document.createTreeWalker(c, NodeFilter.SHOW_TEXT, null);
+              var arr = [];
+              var n;
+              while ((n = w.nextNode())) {
+                if (n.nodeValue.trim()) arr.push(n);
+              }
+              return arr;
+            }
+
+            function cyc(list, get, set) {
+              return function () {
+                var i = list.indexOf(get());
+                set(list[(i + 1) % list.length]);
+              };
+            }
+
+            function mk(base, label, getVal, onTap) {
+              var c = base.cloneNode(true);
+              c.removeAttribute("onclick");
+              c.removeAttribute("id");
+              c.querySelectorAll("[id]").forEach(function (e) { e.removeAttribute("id"); });
+              c.querySelectorAll("[onclick]").forEach(function (e) { e.removeAttribute("onclick"); });
+              c.setAttribute("data-fars", "1");
+              var arr = texts(c);
+              if (arr[0]) arr[0].nodeValue = label;
+              if (!arr[1]) {
+                var s = document.createElement("span");
+                s.textContent = getVal();
+                s.style.marginLeft = "auto";
+                c.appendChild(s);
+                arr[1] = s.firstChild;
+              } else {
+                arr[1].nodeValue = getVal();
+              }
+              for (var i = 2; i < arr.length; i++) arr[i].nodeValue = "";
+              c.addEventListener("click", function (ev) {
+                ev.stopPropagation();
+                ev.preventDefault();
+                onTap();
+                arr[1].nodeValue = getVal();
+              }, true);
+              return c;
+            }
+
+            var defs = [
+              ["Kilid ekranı", function () { return "Özəlləşdir ›"; }, function () { Android.openCustomize(); }],
+              ["Barmaq izi animasiyası", function () { return (FPL[Android.getFp()] || "") + " ›"; },
+                cyc(FP, function () { return Android.getFp(); }, function (v) { Android.setFp(v); })],
+              ["Barmaq izi rejimi", function () { return (MDL[Android.getFpMode()] || "") + " ›"; },
+                cyc(MD, function () { return Android.getFpMode(); }, function (v) { Android.setFpMode(v); })],
+              ["Açılış animasiyası", function () { return (ANL[Android.getAnim()] || "") + " ›"; },
+                cyc(AN, function () { return Android.getAnim(); }, function (v) { Android.setAnim(v); })],
+              ["Ətraflı ayarlar", function () { return "›"; }, function () { Android.openSettings(); }]
+            ];
+
+            function inject() {
+              if (!window.Android) return;
+              var a = findText("Telefon haqqında");
+              if (!a) return;
+              var base = rowOf(a);
+              if (!base || !base.parentElement) return;
+              if (base.parentElement.querySelector("[data-fars]")) return;
+              var anchor = base;
+              var t = findText("Temanı dəyiş");
+              if (t) {
+                var tr = rowOf(t);
+                if (tr && tr.parentElement === base.parentElement) anchor = tr;
+              }
+              var ref = anchor.nextSibling;
+              defs.forEach(function (d) {
+                base.parentElement.insertBefore(mk(base, d[0], d[1], d[2]), ref);
+              });
+            }
+
+            setInterval(inject, 600);
+          })();
           EOF
       - run: gradle assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
