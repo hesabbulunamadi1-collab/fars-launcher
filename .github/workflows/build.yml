@@ -32,8 +32,8 @@ jobs:
                   applicationId 'az.fars.launcher'
                   minSdk 28
                   targetSdk 34
-                  versionCode 4
-                  versionName '1.50'
+                  versionCode 5
+                  versionName '1.60'
               }
           }
           EOF
@@ -42,6 +42,7 @@ jobs:
             <uses-permission android:name="android.permission.INTERNET"/>
             <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
             <uses-permission android:name="android.permission.USE_FINGERPRINT"/>
+            <uses-permission android:name="android.permission.FLASHLIGHT"/>
             <queries>
               <intent>
                 <action android:name="android.intent.action.MAIN"/>
@@ -83,117 +84,134 @@ jobs:
           import android.graphics.Bitmap;
           import android.graphics.BitmapFactory;
           import android.graphics.Color;
+          import android.graphics.Typeface;
+          import android.graphics.drawable.GradientDrawable;
           import android.hardware.biometrics.BiometricPrompt;
           import android.hardware.fingerprint.FingerprintManager;
-          import android.animation.ObjectAnimator;
-          import android.animation.PropertyValuesHolder;
-          import android.animation.ValueAnimator;
-          import android.graphics.Canvas;
-          import android.graphics.Paint;
-          import android.graphics.RectF;
-          import android.view.MotionEvent;
-          import android.view.animation.LinearInterpolator;
           import android.os.Bundle;
           import android.os.CancellationSignal;
           import android.view.Gravity;
+          import android.view.MotionEvent;
           import android.view.View;
           import android.view.ViewPropertyAnimator;
           import android.view.WindowManager;
           import android.webkit.JavascriptInterface;
           import android.webkit.WebView;
           import android.widget.FrameLayout;
+          import android.widget.HorizontalScrollView;
           import android.widget.ImageView;
           import android.widget.LinearLayout;
+          import android.widget.ScrollView;
+          import android.widget.SeekBar;
+          import android.widget.TextClock;
           import android.widget.TextView;
-          import java.text.SimpleDateFormat;
-          import java.util.Date;
           import java.util.List;
-          import java.util.Locale;
 
           public class MainActivity extends Activity {
               private WebView web;
-              private FrameLayout lock;
-              private TextView clock, dateTv, hint;
+              private FrameLayout lock, settings;
+              private LinearLayout sheet;
+              private ControlCenter cc;
+              private TextClock clock, dateTv;
+              private TextView hint;
+              private FpView fp;
               private SharedPreferences sp;
-              private boolean locked = false, prompting = false;
-          private FpView fp;
-          private ObjectAnimator fpAnim;
-
-          static class FpView extends View {
-              private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-              FpView(Context c) {
-                  super(c);
-                  p.setStyle(Paint.Style.STROKE);
-                  p.setStrokeCap(Paint.Cap.ROUND);
-                  p.setColor(Color.WHITE);
-                  p.setStrokeWidth(5f);
-              }
-              @Override protected void onDraw(Canvas c) {
-                  float cx = getWidth() / 2f, cy = getHeight() / 2f;
-                  for (int i = 1; i <= 5; i++) {
-                      float r = i * getWidth() / 12f;
-                      RectF rf = new RectF(cx - r, cy - r, cx + r, cy + r);
-                      c.drawArc(rf, 200 + i * 7, 140 + (i % 2) * 20, false, p);
-                      c.drawArc(rf, 20 + i * 5, 90, false, p);
-                  }
-              }
-          }
-
-          private void applyFp() {
-              if (fp == null) return;
-              FrameLayout.LayoutParams flp = (FrameLayout.LayoutParams) fp.getLayoutParams();
-              flp.bottomMargin = sp.getInt("fpb", 220);
-              fp.setLayoutParams(flp);
-              if (fpAnim != null) fpAnim.cancel();
-              fp.setScaleX(1f); fp.setScaleY(1f); fp.setAlpha(1f); fp.setRotation(0f);
-              String s = sp.getString("fp", "pulse");
-              if (s.equals("none")) { fp.setVisibility(View.GONE); return; }
-              fp.setVisibility(View.VISIBLE);
-              if (s.equals("pulse")) {
-                  fpAnim = ObjectAnimator.ofPropertyValuesHolder(fp,
-                      PropertyValuesHolder.ofFloat("scaleX", 1f, 1.15f),
-                      PropertyValuesHolder.ofFloat("scaleY", 1f, 1.15f));
-                  fpAnim.setDuration(900);
-              } else if (s.equals("glow")) {
-                  fpAnim = ObjectAnimator.ofFloat(fp, "alpha", 1f, 0.25f);
-                  fpAnim.setDuration(1000);
-              } else if (s.equals("spin")) {
-                  fpAnim = ObjectAnimator.ofFloat(fp, "rotation", 0f, 360f);
-                  fpAnim.setDuration(4000);
-                  fpAnim.setInterpolator(new LinearInterpolator());
-                  fpAnim.setRepeatCount(ValueAnimator.INFINITE);
-                  fpAnim.start();
-                  return;
-              } else { return; }
-              fpAnim.setRepeatCount(ValueAnimator.INFINITE);
-              fpAnim.setRepeatMode(ValueAnimator.REVERSE);
-              fpAnim.start();
-          }
-              private CancellationSignal cancel;
+              private boolean locked = false, prompting = false, customizing = false, previewOnly = false, listening = false;
+              private FingerprintManager fm;
+              private CancellationSignal fpCancel;
+              private float ty0 = -1f;
 
               private final BroadcastReceiver screenRx = new BroadcastReceiver() {
                   @Override public void onReceive(Context c, Intent i) {
                       String a = i.getAction();
                       if (Intent.ACTION_SCREEN_OFF.equals(a)) { stopListening(); showLock(); }
-                      else if (Intent.ACTION_SCREEN_ON.equals(a) && locked) startListening();
+                      else if (Intent.ACTION_SCREEN_ON.equals(a) && locked) tryAuth();
                   }
               };
 
               public class Bridge {
                   @JavascriptInterface public String getAnim() { return sp.getString("anim", "slide"); }
                   @JavascriptInterface public void setAnim(String a) { sp.edit().putString("anim", a).apply(); }
-          @JavascriptInterface public String getFp() { return sp.getString("fp", "pulse"); }
-              @JavascriptInterface public int getFpPos() { return sp.getInt("fpb", 220); }
-              @JavascriptInterface public void setFpPos(int px) {
-                  sp.edit().putInt("fpb", px).apply();
-                  runOnUiThread(() -> applyFp());
-              }
-          @JavascriptInterface public void setFp(String a) {
-              sp.edit().putString("fp", a).apply();
-              runOnUiThread(() -> applyFp());
-          }
+                  @JavascriptInterface public String getFp() { return sp.getString("fp", "pulse"); }
+                  @JavascriptInterface public void setFp(String a) {
+                      sp.edit().putString("fp", a).apply();
+                      runOnUiThread(() -> refreshFp());
+                  }
+                  @JavascriptInterface public int getFpPos() { return sp.getInt("fpb", 100); }
+                  @JavascriptInterface public void setFpPos(int px) {
+                      sp.edit().putInt("fpb", px).apply();
+                      runOnUiThread(() -> refreshFp());
+                  }
+                  @JavascriptInterface public void openSettings() { runOnUiThread(() -> openSettingsPanel()); }
+                  @JavascriptInterface public void openCustomize() { runOnUiThread(() -> showCustomizePreview()); }
+                  @JavascriptInterface public void openControlCenter() { runOnUiThread(() -> cc.open()); }
               }
 
+              // ---------- helpers ----------
+              private int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density); }
+
+              private GradientDrawable rounded(int color, int r) {
+                  GradientDrawable g = new GradientDrawable();
+                  g.setColor(color);
+                  g.setCornerRadius(r);
+                  return g;
+              }
+
+              private GradientDrawable oval(int color) {
+                  GradientDrawable g = new GradientDrawable();
+                  g.setShape(GradientDrawable.OVAL);
+                  g.setColor(color);
+                  g.setStroke(dp(2), Color.argb(170, 255, 255, 255));
+                  return g;
+              }
+
+              private TextView txt(String s, int size, int color, boolean bold) {
+                  TextView t = new TextView(this);
+                  t.setText(s);
+                  t.setTextSize(size);
+                  t.setTextColor(color);
+                  if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
+                  return t;
+              }
+
+              private TextView chip(String s, boolean sel) {
+                  TextView t = txt(s, 14, Color.WHITE, false);
+                  t.setPadding(dp(14), dp(8), dp(14), dp(8));
+                  styleChip(t, sel);
+                  return t;
+              }
+
+              private void styleChip(TextView t, boolean sel) {
+                  t.setBackground(rounded(sel ? Color.argb(235, 255, 255, 255) : Color.argb(60, 255, 255, 255), dp(20)));
+                  t.setTextColor(sel ? Color.BLACK : Color.WHITE);
+              }
+
+              private void chipRow(LinearLayout parent, String title, String key, String def,
+                                   String[] vals, String[] labels, Runnable after) {
+                  TextView lb = txt(title, 13, Color.argb(180, 255, 255, 255), false);
+                  lb.setPadding(0, dp(16), 0, dp(6));
+                  parent.addView(lb);
+                  HorizontalScrollView hs = new HorizontalScrollView(this);
+                  hs.setHorizontalScrollBarEnabled(false);
+                  LinearLayout row = new LinearLayout(this);
+                  hs.addView(row);
+                  final TextView[] chips = new TextView[vals.length];
+                  for (int i = 0; i < vals.length; i++) {
+                      final int idx = i;
+                      chips[i] = chip(labels[i], vals[i].equals(sp.getString(key, def)));
+                      chips[i].setOnClickListener(v -> {
+                          sp.edit().putString(key, vals[idx]).apply();
+                          for (int j = 0; j < chips.length; j++) styleChip(chips[j], j == idx);
+                          if (after != null) after.run();
+                      });
+                      LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+                      lp.setMargins(0, 0, dp(8), 0);
+                      row.addView(chips[i], lp);
+                  }
+                  parent.addView(hs);
+              }
+
+              // ---------- lifecycle ----------
               @Override protected void onCreate(Bundle b) {
                   super.onCreate(b);
                   setShowWhenLocked(true);
@@ -208,8 +226,16 @@ jobs:
                   web.addJavascriptInterface(new Bridge(), "Android");
                   web.setOnLongClickListener(v -> { showApps(); return true; });
                   root.addView(web, new FrameLayout.LayoutParams(-1, -1));
+
+                  cc = new ControlCenter(this, () -> openSettingsPanel());
+                  root.addView(cc.getView(), new FrameLayout.LayoutParams(-1, -1));
+
+                  buildSettings();
+                  root.addView(settings, new FrameLayout.LayoutParams(-1, -1));
+
                   buildLock();
                   root.addView(lock, new FrameLayout.LayoutParams(-1, -1));
+
                   setContentView(root);
                   web.loadUrl("file:///android_asset/index.html");
 
@@ -219,20 +245,53 @@ jobs:
                   registerReceiver(screenRx, f);
               }
 
+              @Override protected void onResume() { super.onResume(); if (locked) tryAuth(); }
+
+              @Override protected void onDestroy() {
+                  super.onDestroy();
+                  try { unregisterReceiver(screenRx); } catch (Exception e) { }
+              }
+
+              @Override protected void onNewIntent(Intent i) {
+                  super.onNewIntent(i);
+                  closeApps();
+                  cc.close();
+                  if (!customizing) settings.setVisibility(View.GONE);
+              }
+
+              @Override public void onBackPressed() {
+                  if (customizing) { exitCustomize(); return; }
+                  if (locked) return;
+                  if (settings.getVisibility() == View.VISIBLE) { settings.setVisibility(View.GONE); return; }
+                  if (cc.isOpen()) { cc.close(); return; }
+                  closeApps();
+              }
+
+              @Override public boolean dispatchTouchEvent(MotionEvent e) {
+                  boolean free = !locked && !customizing && !cc.isOpen()
+                      && settings.getVisibility() != View.VISIBLE && lock.getVisibility() != View.VISIBLE;
+                  if (free) {
+                      if (e.getAction() == MotionEvent.ACTION_DOWN) {
+                          ty0 = e.getY() < dp(110) ? e.getY() : -1f;
+                      } else if (e.getAction() == MotionEvent.ACTION_MOVE && ty0 >= 0 && e.getY() - ty0 > dp(70)) {
+                          ty0 = -1f;
+                          cc.open();
+                          MotionEvent c = MotionEvent.obtain(e);
+                          c.setAction(MotionEvent.ACTION_CANCEL);
+                          super.dispatchTouchEvent(c);
+                          c.recycle();
+                          return true;
+                      }
+                  }
+                  return super.dispatchTouchEvent(e);
+              }
+
+              // ---------- lock screen ----------
               private void buildLock() {
                   lock = new FrameLayout(this);
                   lock.setVisibility(View.GONE);
                   lock.setBackgroundColor(Color.BLACK);
                   lock.setClickable(true);
-                  final float[] y0 = new float[1];
-          lock.setOnTouchListener((v, e) -> {
-              if (e.getAction() == MotionEvent.ACTION_DOWN) y0[0] = e.getY();
-              else if (e.getAction() == MotionEvent.ACTION_UP) {
-                  float dy = y0[0] - e.getY();
-                  if (dy > 120 || Math.abs(dy) < 20) authenticate();
-              }
-              return true;
-          });
 
                   ImageView img = new ImageView(this);
                   img.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -245,53 +304,197 @@ jobs:
                   LinearLayout col = new LinearLayout(this);
                   col.setOrientation(LinearLayout.VERTICAL);
                   col.setGravity(Gravity.CENTER_HORIZONTAL);
-                  clock = new TextView(this);
-                  clock.setTextColor(Color.WHITE);
-                  clock.setTextSize(72);
+                  clock = new TextClock(this);
+                  clock.setFormat24Hour("HH:mm");
+                  clock.setFormat12Hour("HH:mm");
                   clock.setGravity(Gravity.CENTER);
-                  dateTv = new TextView(this);
-                  dateTv.setTextColor(Color.WHITE);
+                  dateTv = new TextClock(this);
+                  dateTv.setFormat24Hour("EEEE, d MMMM");
+                  dateTv.setFormat12Hour("EEEE, d MMMM");
                   dateTv.setTextSize(18);
                   dateTv.setGravity(Gravity.CENTER);
                   col.addView(clock);
                   col.addView(dateTv);
                   FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-1, -2, Gravity.TOP);
-                  lp.topMargin = 220;
+                  lp.topMargin = dp(80);
                   lock.addView(col, lp);
 
-                  hint = new TextView(this);
-                  hint.setText("Yuxarı sürüşdür");
-                  hint.setTextColor(Color.argb(200, 255, 255, 255));
-                  hint.setTextSize(15);
+                  hint = txt("", 15, Color.argb(200, 255, 255, 255), false);
                   hint.setGravity(Gravity.CENTER);
                   FrameLayout.LayoutParams hp = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
-                  hp.bottomMargin = 120;
+                  hp.bottomMargin = dp(40);
                   lock.addView(hint, hp);
 
-          fp = new FpView(this);
-          FrameLayout.LayoutParams fpp = new FrameLayout.LayoutParams(200, 200, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-          fpp.bottomMargin = 220;
-          lock.addView(fp, fpp);
-          applyFp();
+                  fp = new FpView(this);
+                  lock.addView(fp, new FrameLayout.LayoutParams(dp(110), dp(110), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
+
+                  buildSheet();
+                  lock.addView(sheet, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+
+                  final float[] d = new float[2];
+                  final boolean[] longDone = new boolean[1];
+                  final Runnable longRun = () -> { longDone[0] = true; if (!customizing) enterCustomize(); };
+                  lock.setOnTouchListener((v, e) -> {
+                      switch (e.getAction()) {
+                          case MotionEvent.ACTION_DOWN:
+                              d[0] = e.getX(); d[1] = e.getY(); longDone[0] = false;
+                              if (!customizing) lock.postDelayed(longRun, 550);
+                              break;
+                          case MotionEvent.ACTION_MOVE:
+                              if (Math.abs(e.getY() - d[1]) > 25 || Math.abs(e.getX() - d[0]) > 25) lock.removeCallbacks(longRun);
+                              break;
+                          case MotionEvent.ACTION_UP:
+                              lock.removeCallbacks(longRun);
+                              if (!customizing && !longDone[0]) {
+                                  float dy = d[1] - e.getY();
+                                  if (dy > 120 || Math.abs(dy) < 20) authenticate();
+                              }
+                              break;
+                          case MotionEvent.ACTION_CANCEL:
+                              lock.removeCallbacks(longRun);
+                              break;
+                      }
+                      return true;
+                  });
+                  applyClockStyle();
+                  refreshFp();
               }
 
-              private void showLock() {
-                  if (locked) return;
-                  locked = true;
-                  Date d = new Date();
-                  clock.setText(new SimpleDateFormat("HH:mm", Locale.getDefault()).format(d));
-                  dateTv.setText(new SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(d));
+              private void buildSheet() {
+                  sheet = new LinearLayout(this);
+                  sheet.setOrientation(LinearLayout.VERTICAL);
+                  sheet.setBackground(rounded(Color.parseColor("#EE1C1C22"), dp(28)));
+                  sheet.setPadding(dp(20), dp(18), dp(20), dp(24));
+                  sheet.setVisibility(View.GONE);
+                  sheet.setClickable(true);
+                  sheet.addView(txt("Kilid ekranını özəlləşdir", 18, Color.WHITE, true));
+
+                  TextView lb = txt("Saat rəngi", 13, Color.argb(180, 255, 255, 255), false);
+                  lb.setPadding(0, dp(14), 0, dp(6));
+                  sheet.addView(lb);
+                  HorizontalScrollView hs = new HorizontalScrollView(this);
+                  hs.setHorizontalScrollBarEnabled(false);
+                  LinearLayout sw = new LinearLayout(this);
+                  hs.addView(sw);
+                  int[] cols = {0xFFFFFFFF, 0xFF000000, 0xFFFF6FA8, 0xFF5AD1FF, 0xFFB388FF, 0xFFFF9F43, 0xFF6EE7A0, 0xFFFFE066};
+                  for (int c : cols) {
+                      View v = new View(this);
+                      v.setBackground(oval(c));
+                      v.setOnClickListener(x -> { sp.edit().putInt("clockColor", c).apply(); applyClockStyle(); });
+                      LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(dp(38), dp(38));
+                      l.setMargins(dp(4), dp(4), dp(4), dp(4));
+                      sw.addView(v, l);
+                  }
+                  sheet.addView(hs);
+
+                  chipRow(sheet, "Şrift", "clockFont", "thin",
+                      new String[]{"thin", "bold", "serif", "mono"},
+                      new String[]{"Nazik", "Qalın", "Serif", "Mono"}, () -> applyClockStyle());
+
+                  TextView sl = txt("Ölçü", 13, Color.argb(180, 255, 255, 255), false);
+                  sl.setPadding(0, dp(16), 0, dp(4));
+                  sheet.addView(sl);
+                  SeekBar sb = new SeekBar(this);
+                  sb.setMax(60);
+                  sb.setProgress(sp.getInt("clockSize", 72) - 50);
+                  sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                      @Override public void onProgressChanged(SeekBar s, int p, boolean user) {
+                          sp.edit().putInt("clockSize", p + 50).apply();
+                          applyClockStyle();
+                      }
+                      @Override public void onStartTrackingTouch(SeekBar s) { }
+                      @Override public void onStopTrackingTouch(SeekBar s) { }
+                  });
+                  sheet.addView(sb);
+
+                  TextView done = txt("Bitdi", 16, Color.BLACK, true);
+                  done.setGravity(Gravity.CENTER);
+                  done.setBackground(rounded(Color.WHITE, dp(24)));
+                  done.setOnClickListener(v -> exitCustomize());
+                  LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-1, dp(48));
+                  dl.topMargin = dp(18);
+                  sheet.addView(done, dl);
+              }
+
+              private void applyClockStyle() {
+                  int col = sp.getInt("clockColor", Color.WHITE);
+                  clock.setTextColor(col);
+                  dateTv.setTextColor(col);
+                  clock.setTextSize(sp.getInt("clockSize", 72));
+                  String f = sp.getString("clockFont", "thin");
+                  Typeface tf;
+                  if (f.equals("bold")) tf = Typeface.create("sans-serif-medium", Typeface.BOLD);
+                  else if (f.equals("serif")) tf = Typeface.SERIF;
+                  else if (f.equals("mono")) tf = Typeface.MONOSPACE;
+                  else tf = Typeface.create("sans-serif-thin", Typeface.NORMAL);
+                  clock.setTypeface(tf);
+              }
+
+              private void refreshFp() {
+                  fp.setStyle(sp.getString("fp", "pulse"));
+                  FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) fp.getLayoutParams();
+                  lp.bottomMargin = sp.getInt("fpb", 100);
+                  fp.setLayoutParams(lp);
+              }
+
+              private String hintText() {
+                  return sp.getString("fpMode", "dialog").equals("direct")
+                      ? "Barmaq izini sensora qoy" : "Barmaq izi üçün yuxarı sürüşdür";
+              }
+
+              private void resetLockView() {
                   lock.animate().cancel();
                   lock.setAlpha(1f);
                   lock.setTranslationY(0f);
                   lock.setScaleX(1f);
                   lock.setScaleY(1f);
-                  lock.setVisibility(View.VISIBLE); hint.setText("Barmaq izini sensora qoy");
-          applyFp();
+                  lock.setVisibility(View.VISIBLE);
+                  hint.setText(hintText());
+                  applyClockStyle();
+                  refreshFp();
+              }
+
+              private void showLock() {
+                  if (locked) return;
+                  locked = true;
+                  previewOnly = false;
+                  cc.closeNow();
+                  settings.setVisibility(View.GONE);
+                  resetLockView();
+              }
+
+              private void showCustomizePreview() {
+                  cc.closeNow();
+                  settings.setVisibility(View.GONE);
+                  previewOnly = true;
+                  resetLockView();
+                  enterCustomize();
+              }
+
+              private void enterCustomize() {
+                  customizing = true;
+                  sheet.setVisibility(View.VISIBLE);
+                  sheet.setTranslationY(dp(400));
+                  sheet.animate().translationY(0f).setDuration(260);
+                  hint.setText("Saatın rəngini, şriftini və ölçüsünü dəyiş");
+              }
+
+              private void exitCustomize() {
+                  customizing = false;
+                  sheet.animate().translationY(dp(400)).setDuration(220).withEndAction(() -> sheet.setVisibility(View.GONE));
+                  if (previewOnly) {
+                      previewOnly = false;
+                      lock.setVisibility(View.GONE);
+                      settings.setVisibility(View.VISIBLE);
+                  } else {
+                      hint.setText(hintText());
+                      tryAuth();
+                  }
               }
 
               private void unlock() {
-                  stopListening(); String a = sp.getString("anim", "slide");
+                  stopListening();
+                  String a = sp.getString("anim", "slide");
                   Runnable end = () -> { lock.setVisibility(View.GONE); locked = false; };
                   if (a.equals("none")) { end.run(); return; }
                   ViewPropertyAnimator p = lock.animate().setDuration(350);
@@ -301,14 +504,25 @@ jobs:
                   p.withEndAction(end);
               }
 
+              // ---------- fingerprint ----------
+              private void tryAuth() {
+                  if (!locked || customizing) return;
+                  if (sp.getString("fpMode", "dialog").equals("direct")) startListening();
+                  else authenticate();
+              }
+
               private void authenticate() {
-                  if (!locked || prompting) return;
-                  prompting = true; stopListening();
+                  if (!locked || prompting || customizing) return;
+                  prompting = true;
+                  stopListening();
                   BiometricPrompt bp = new BiometricPrompt.Builder(this)
                       .setTitle("Fars UI")
-                      .setNegativeButton("Ləğv et", getMainExecutor(), (d, w) -> { prompting = false; startListening(); })
+                      .setNegativeButton("Ləğv et", getMainExecutor(), (d, w) -> {
+                          prompting = false;
+                          if (sp.getString("fpMode", "dialog").equals("direct")) startListening();
+                      })
                       .build();
-                  cancel = new CancellationSignal();
+                  CancellationSignal cancel = new CancellationSignal();
                   bp.authenticate(cancel, getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
                       @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult r) {
                           prompting = false;
@@ -321,12 +535,8 @@ jobs:
                   });
               }
 
-              private FingerprintManager fm;
-              private CancellationSignal fpCancel;
-              private boolean listening = false;
-
               private void startListening() {
-                  if (!locked || listening || prompting) return;
+                  if (!locked || listening || prompting || customizing) return;
                   try {
                       fm = getSystemService(FingerprintManager.class);
                       if (fm == null || !fm.isHardwareDetected() || !fm.hasEnrolledFingerprints()) {
@@ -342,7 +552,6 @@ jobs:
                           }
                           @Override public void onAuthenticationFailed() {
                               hint.setText("Tanınmadı, yenidən qoy");
-                              ObjectAnimator.ofFloat(fp, "translationX", 0f, -25f, 25f, -15f, 15f, 0f).setDuration(350).start();
                           }
                           @Override public void onAuthenticationHelp(int code, CharSequence msg) {
                               hint.setText(msg);
@@ -364,6 +573,70 @@ jobs:
                   listening = false;
               }
 
+              // ---------- settings panel ----------
+              private void buildSettings() {
+                  settings = new FrameLayout(this);
+                  settings.setBackgroundColor(Color.parseColor("#F2121218"));
+                  settings.setVisibility(View.GONE);
+                  settings.setClickable(true);
+                  ScrollView sv = new ScrollView(this);
+                  LinearLayout box = new LinearLayout(this);
+                  box.setOrientation(LinearLayout.VERTICAL);
+                  box.setPadding(dp(20), dp(56), dp(20), dp(40));
+                  sv.addView(box);
+                  settings.addView(sv, new FrameLayout.LayoutParams(-1, -1));
+
+                  box.addView(txt("Fars UI ayarları", 24, Color.WHITE, true));
+
+                  TextView cust = txt("🔒  Kilid ekranını özəlləşdir", 16, Color.WHITE, false);
+                  cust.setPadding(dp(18), dp(14), dp(18), dp(14));
+                  cust.setBackground(rounded(Color.argb(60, 255, 255, 255), dp(18)));
+                  cust.setOnClickListener(v -> showCustomizePreview());
+                  LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2);
+                  cl.topMargin = dp(18);
+                  box.addView(cust, cl);
+
+                  chipRow(box, "Barmaq izi animasiyası", "fp", "pulse",
+                      new String[]{"pulse", "ripple", "glow", "spin", "aurora", "static", "none"},
+                      new String[]{"Pulse", "Ripple", "Glow", "Spin", "Aurora", "Sabit", "Gizlət"}, () -> refreshFp());
+                  chipRow(box, "Barmaq izi rejimi", "fpMode", "dialog",
+                      new String[]{"dialog", "direct"},
+                      new String[]{"Pəncərə ilə", "Birbaşa sensor"}, () -> stopListening());
+                  chipRow(box, "Kilid açılış animasiyası", "anim", "slide",
+                      new String[]{"slide", "fade", "zoom", "none"},
+                      new String[]{"Slide", "Fade", "Zoom", "Yoxdur"}, null);
+
+                  TextView pl = txt("Barmaq izi ikonunun yeri (aşağıdan)", 13, Color.argb(180, 255, 255, 255), false);
+                  pl.setPadding(0, dp(16), 0, dp(4));
+                  box.addView(pl);
+                  SeekBar sb = new SeekBar(this);
+                  sb.setMax(600);
+                  sb.setProgress(sp.getInt("fpb", 100));
+                  sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                      @Override public void onProgressChanged(SeekBar s, int p, boolean user) {
+                          sp.edit().putInt("fpb", p).apply();
+                          refreshFp();
+                      }
+                      @Override public void onStartTrackingTouch(SeekBar s) { }
+                      @Override public void onStopTrackingTouch(SeekBar s) { }
+                  });
+                  box.addView(sb);
+
+                  TextView close = txt("Bağla", 16, Color.BLACK, true);
+                  close.setGravity(Gravity.CENTER);
+                  close.setBackground(rounded(Color.WHITE, dp(24)));
+                  close.setOnClickListener(v -> settings.setVisibility(View.GONE));
+                  LinearLayout.LayoutParams xl = new LinearLayout.LayoutParams(-1, dp(48));
+                  xl.topMargin = dp(28);
+                  box.addView(close, xl);
+              }
+
+              private void openSettingsPanel() {
+                  cc.closeNow();
+                  settings.setVisibility(View.VISIBLE);
+              }
+
+              // ---------- apps ----------
               private void showApps() {
                   PackageManager pm = getPackageManager();
                   Intent q = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
@@ -380,17 +653,463 @@ jobs:
               private void closeApps() {
                   web.evaluateJavascript("document.querySelectorAll('.app').forEach(a=>a.close())", null);
               }
+          }
+          EOF
+          cat > app/src/main/java/az/fars/launcher/FpView.java <<'EOF'
+          package az.fars.launcher;
 
-              @Override protected void onResume() { super.onResume(); if (locked) startListening(); }
+          import android.animation.ValueAnimator;
+          import android.content.Context;
+          import android.graphics.Canvas;
+          import android.graphics.Color;
+          import android.graphics.Paint;
+          import android.graphics.RectF;
+          import android.view.View;
+          import android.view.animation.LinearInterpolator;
 
-              @Override protected void onDestroy() {
-                  super.onDestroy();
-                  try { unregisterReceiver(screenRx); } catch (Exception e) { }
+          public class FpView extends View {
+              private final Paint arc = new Paint(Paint.ANTI_ALIAS_FLAG);
+              private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+              private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
+              private final RectF rf = new RectF();
+              private ValueAnimator anim;
+              private float t = 0f;
+              private String style = "pulse";
+
+              public FpView(Context c) {
+                  super(c);
+                  arc.setStyle(Paint.Style.STROKE);
+                  arc.setStrokeCap(Paint.Cap.ROUND);
+                  fill.setStyle(Paint.Style.FILL);
+                  ring.setStyle(Paint.Style.STROKE);
+                  ring.setStrokeCap(Paint.Cap.ROUND);
               }
 
-              @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); closeApps(); }
+              public void setStyle(String s) {
+                  style = s;
+                  if (anim != null) anim.cancel();
+                  if (s.equals("none")) { setVisibility(GONE); return; }
+                  setVisibility(VISIBLE);
+                  t = 0f;
+                  if (s.equals("static")) { invalidate(); return; }
+                  anim = ValueAnimator.ofFloat(0f, 1f);
+                  anim.setDuration(s.equals("spin") ? 3000 : (s.equals("aurora") ? 6000 : 1800));
+                  anim.setInterpolator(new LinearInterpolator());
+                  anim.setRepeatCount(ValueAnimator.INFINITE);
+                  anim.addUpdateListener(a -> { t = (float) a.getAnimatedValue(); invalidate(); });
+                  anim.start();
+              }
 
-              @Override public void onBackPressed() { if (!locked) closeApps(); }
+              @Override protected void onAttachedToWindow() {
+                  super.onAttachedToWindow();
+                  setStyle(style);
+              }
+
+              @Override protected void onDetachedFromWindow() {
+                  super.onDetachedFromWindow();
+                  if (anim != null) anim.cancel();
+              }
+
+              @Override protected void onDraw(Canvas c) {
+                  float w = getWidth();
+                  float cx = w / 2f, cy = getHeight() / 2f;
+                  float base = w * 0.34f;
+                  float s = 1f, a = 1f;
+                  int col = Color.WHITE;
+                  double ph = t * 2 * Math.PI;
+                  if (style.equals("pulse")) s = 1f + 0.12f * (float) Math.sin(ph);
+                  if (style.equals("glow")) a = 0.65f + 0.35f * (float) Math.sin(ph);
+                  if (style.equals("aurora")) col = Color.HSVToColor(new float[]{t * 360f, 0.45f, 1f});
+
+                  c.save();
+                  c.scale(s, s, cx, cy);
+
+                  fill.setColor(Color.argb((int) (70 * a), 255, 255, 255));
+                  c.drawCircle(cx, cy, base * 1.25f, fill);
+
+                  if (style.equals("ripple")) {
+                      ring.setStrokeWidth(w * 0.015f);
+                      for (int k = 0; k < 2; k++) {
+                          float p = (t + k * 0.5f) % 1f;
+                          ring.setColor(Color.argb((int) (150 * (1f - p)), 255, 255, 255));
+                          c.drawCircle(cx, cy, base * 1.25f + p * w * 0.12f, ring);
+                      }
+                  }
+                  if (style.equals("spin")) {
+                      ring.setStrokeWidth(w * 0.03f);
+                      ring.setColor(Color.WHITE);
+                      c.save();
+                      c.rotate(t * 360f, cx, cy);
+                      rf.set(cx - base * 1.25f, cy - base * 1.25f, cx + base * 1.25f, cy + base * 1.25f);
+                      c.drawArc(rf, 0, 90, false, ring);
+                      c.restore();
+                  }
+
+                  arc.setColor(col);
+                  arc.setAlpha((int) (255 * a));
+                  arc.setStrokeWidth(w * 0.028f);
+                  for (int i = 1; i <= 5; i++) {
+                      float r = i * base / 5f;
+                      rf.set(cx - r, cy - r, cx + r, cy + r);
+                      c.drawArc(rf, 200 + i * 7, 140 + (i % 2) * 20, false, arc);
+                      c.drawArc(rf, 20 + i * 5, 90, false, arc);
+                  }
+                  c.restore();
+              }
+          }
+          EOF
+          cat > app/src/main/java/az/fars/launcher/VSlider.java <<'EOF'
+          package az.fars.launcher;
+
+          import android.content.Context;
+          import android.graphics.Canvas;
+          import android.graphics.Color;
+          import android.graphics.Paint;
+          import android.graphics.Path;
+          import android.view.MotionEvent;
+          import android.view.View;
+
+          public class VSlider extends View {
+              public interface Listener { void onChange(float v); }
+
+              private float value;
+              private final Listener listener;
+              private final String icon;
+              private final Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG);
+              private final Paint fg = new Paint(Paint.ANTI_ALIAS_FLAG);
+              private final Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
+              private final Path clip = new Path();
+
+              public VSlider(Context c, String icon, float v, Listener l) {
+                  super(c);
+                  this.icon = icon;
+                  this.value = v;
+                  this.listener = l;
+                  bg.setColor(Color.argb(70, 255, 255, 255));
+                  fg.setColor(Color.WHITE);
+                  tp.setTextAlign(Paint.Align.CENTER);
+                  tp.setColor(Color.parseColor("#1E88E5"));
+              }
+
+              @Override protected void onDraw(Canvas c) {
+                  float w = getWidth(), h = getHeight();
+                  clip.reset();
+                  clip.addRoundRect(0, 0, w, h, w / 2f, w / 2f, Path.Direction.CW);
+                  c.save();
+                  c.clipPath(clip);
+                  c.drawRect(0, 0, w, h, bg);
+                  c.drawRect(0, h * (1f - value), w, h, fg);
+                  c.restore();
+                  tp.setTextSize(w * 0.38f);
+                  c.drawText(icon, w / 2f, h - w * 0.35f, tp);
+              }
+
+              @Override public boolean onTouchEvent(MotionEvent e) {
+                  if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
+                  value = Math.max(0f, Math.min(1f, 1f - e.getY() / getHeight()));
+                  invalidate();
+                  if (listener != null) listener.onChange(value);
+                  return true;
+              }
+          }
+          EOF
+          cat > app/src/main/java/az/fars/launcher/ControlCenter.java <<'EOF'
+          package az.fars.launcher;
+
+          import android.app.Activity;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.pm.ActivityInfo;
+          import android.graphics.Color;
+          import android.graphics.drawable.GradientDrawable;
+          import android.hardware.camera2.CameraCharacteristics;
+          import android.hardware.camera2.CameraManager;
+          import android.media.AudioManager;
+          import android.provider.Settings;
+          import android.view.Gravity;
+          import android.view.KeyEvent;
+          import android.view.MotionEvent;
+          import android.view.View;
+          import android.view.WindowManager;
+          import android.widget.FrameLayout;
+          import android.widget.LinearLayout;
+          import android.widget.TextView;
+
+          public class ControlCenter {
+              private final Activity act;
+              private final FrameLayout root;
+              private final LinearLayout col;
+              private final AudioManager am;
+              private CameraManager cm;
+              private String camId;
+              private boolean open = false, torch = false, rotOn = true;
+              private LinearLayout tTorch, tSound, tRot;
+              private float dy0;
+
+              private int dp(int v) { return (int) (v * act.getResources().getDisplayMetrics().density); }
+
+              private GradientDrawable round(int color, int r) {
+                  GradientDrawable g = new GradientDrawable();
+                  g.setColor(color);
+                  g.setCornerRadius(r);
+                  return g;
+              }
+
+              private GradientDrawable oval(int color) {
+                  GradientDrawable g = new GradientDrawable();
+                  g.setShape(GradientDrawable.OVAL);
+                  g.setColor(color);
+                  return g;
+              }
+
+              public ControlCenter(Activity a, Runnable onSettings) {
+                  act = a;
+                  am = (AudioManager) a.getSystemService(Context.AUDIO_SERVICE);
+                  try {
+                      cm = (CameraManager) a.getSystemService(Context.CAMERA_SERVICE);
+                      for (String id : cm.getCameraIdList()) {
+                          Boolean f = cm.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_AVAILABLE);
+                          if (f != null && f) { camId = id; break; }
+                      }
+                  } catch (Exception e) { }
+
+                  root = new FrameLayout(a);
+                  root.setBackgroundColor(Color.argb(220, 52, 54, 60));
+                  root.setVisibility(View.GONE);
+                  root.setClickable(true);
+                  root.setOnClickListener(v -> close());
+                  root.setOnTouchListener((v, e) -> swipe(e));
+
+                  col = new LinearLayout(a);
+                  col.setOrientation(LinearLayout.VERTICAL);
+                  col.setPadding(dp(16), dp(56), dp(16), dp(16));
+                  col.setOnTouchListener((v, e) -> { swipe(e); return false; });
+                  root.addView(col, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
+
+                  // top buttons
+                  LinearLayout top = new LinearLayout(a);
+                  top.setGravity(Gravity.END);
+                  TextView gear = circle("⚙", false);
+                  gear.setOnClickListener(v -> { close(); onSettings.run(); });
+                  top.addView(gear, new LinearLayout.LayoutParams(dp(44), dp(44)));
+                  col.addView(top, new LinearLayout.LayoutParams(-1, -2));
+
+                  // wifi + bluetooth pills
+                  LinearLayout pills = new LinearLayout(a);
+                  LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(0, -2, 1f);
+                  pl.setMargins(dp(4), dp(12), dp(4), dp(4));
+                  pills.addView(pill("📶", "Wi-Fi", Settings.ACTION_WIFI_SETTINGS), pl);
+                  pills.addView(pill("🔵", "Bluetooth", Settings.ACTION_BLUETOOTH_SETTINGS), pl);
+                  col.addView(pills, new LinearLayout.LayoutParams(-1, -2));
+
+                  // media card + sliders
+                  LinearLayout mid = new LinearLayout(a);
+                  LinearLayout card = new LinearLayout(a);
+                  card.setOrientation(LinearLayout.VERTICAL);
+                  card.setBackground(round(Color.argb(60, 255, 255, 255), dp(30)));
+                  card.setPadding(dp(18), dp(18), dp(18), dp(14));
+                  TextView mt = new TextView(a);
+                  mt.setText("♪ Musiqi");
+                  mt.setTextColor(Color.WHITE);
+                  mt.setTextSize(18);
+                  mt.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+                  card.addView(mt);
+                  TextView ms = new TextView(a);
+                  ms.setText("Oxudan tətbiqi idarə et");
+                  ms.setTextColor(Color.argb(190, 255, 255, 255));
+                  ms.setTextSize(13);
+                  card.addView(ms);
+                  LinearLayout btns = new LinearLayout(a);
+                  btns.setGravity(Gravity.CENTER);
+                  btns.addView(mediaBtn("⏮", KeyEvent.KEYCODE_MEDIA_PREVIOUS));
+                  btns.addView(mediaBtn("⏯", KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE));
+                  btns.addView(mediaBtn("⏭", KeyEvent.KEYCODE_MEDIA_NEXT));
+                  LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, 0, 1f);
+                  card.addView(btns, bl);
+                  LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(0, dp(190), 2f);
+                  cl.setMargins(dp(4), dp(8), dp(4), dp(8));
+                  mid.addView(card, cl);
+
+                  float b = 0.5f;
+                  try { b = Settings.System.getInt(a.getContentResolver(), Settings.System.SCREEN_BRIGHTNESS) / 255f; } catch (Exception e) { }
+                  VSlider bright = new VSlider(a, "☀", b, v -> {
+                      WindowManager.LayoutParams lp = act.getWindow().getAttributes();
+                      lp.screenBrightness = Math.max(0.02f, v);
+                      act.getWindow().setAttributes(lp);
+                  });
+                  int max = Math.max(1, am.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
+                  VSlider vol = new VSlider(a, "🔊", am.getStreamVolume(AudioManager.STREAM_MUSIC) / (float) max, v ->
+                      am.setStreamVolume(AudioManager.STREAM_MUSIC, Math.round(v * max), 0));
+                  LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(0, dp(190), 1f);
+                  sl.setMargins(dp(4), dp(8), dp(4), dp(8));
+                  mid.addView(bright, sl);
+                  mid.addView(vol, sl);
+                  col.addView(mid, new LinearLayout.LayoutParams(-1, -2));
+
+                  // tiles
+                  tTorch = tile("🔦", "Fənər", false, () -> {
+                      if (camId == null || cm == null) return;
+                      try {
+                          torch = !torch;
+                          cm.setTorchMode(camId, torch);
+                          setOn((TextView) tTorch.getChildAt(0), torch);
+                      } catch (Exception e) { torch = !torch; }
+                  });
+                  tSound = tile("🔔", "Səs", true, () -> {
+                      try {
+                          boolean n = am.getRingerMode() == AudioManager.RINGER_MODE_NORMAL;
+                          am.setRingerMode(n ? AudioManager.RINGER_MODE_VIBRATE : AudioManager.RINGER_MODE_NORMAL);
+                          soundState();
+                      } catch (Exception e) { }
+                  });
+                  tRot = tile("🔄", "Rotasiya", true, () -> {
+                      rotOn = !rotOn;
+                      act.setRequestedOrientation(rotOn ? ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED : ActivityInfo.SCREEN_ORIENTATION_LOCKED);
+                      setOn((TextView) tRot.getChildAt(0), rotOn);
+                  });
+                  LinearLayout row1 = new LinearLayout(a);
+                  row1.addView(tTorch, tileLp());
+                  row1.addView(tSound, tileLp());
+                  row1.addView(tRot, tileLp());
+                  row1.addView(go("✈", "Təyyarə", Settings.ACTION_AIRPLANE_MODE_SETTINGS), tileLp());
+                  col.addView(row1, new LinearLayout.LayoutParams(-1, -2));
+
+                  LinearLayout row2 = new LinearLayout(a);
+                  row2.addView(go("↕", "Mobil data", Settings.ACTION_WIRELESS_SETTINGS), tileLp());
+                  row2.addView(go("📍", "Məkan", Settings.ACTION_LOCATION_SOURCE_SETTINGS), tileLp());
+                  row2.addView(go("◐", "Qaranlıq", Settings.ACTION_DISPLAY_SETTINGS), tileLp());
+                  row2.addView(go("🌙", "Narahat etmə", "android.settings.ZEN_MODE_PRIORITY_SETTINGS"), tileLp());
+                  col.addView(row2, new LinearLayout.LayoutParams(-1, -2));
+
+                  TextView handle = new TextView(a);
+                  handle.setText("⌄");
+                  handle.setTextColor(Color.WHITE);
+                  handle.setTextSize(26);
+                  handle.setGravity(Gravity.CENTER);
+                  handle.setOnClickListener(v -> close());
+                  col.addView(handle, new LinearLayout.LayoutParams(-1, dp(48)));
+                  soundState();
+              }
+
+              private LinearLayout.LayoutParams tileLp() { return new LinearLayout.LayoutParams(0, -2, 1f); }
+
+              private boolean swipe(MotionEvent e) {
+                  if (e.getAction() == MotionEvent.ACTION_DOWN) dy0 = e.getY();
+                  else if (e.getAction() == MotionEvent.ACTION_UP && dy0 - e.getY() > dp(80)) close();
+                  return false;
+              }
+
+              private TextView circle(String emoji, boolean on) {
+                  TextView c = new TextView(act);
+                  c.setText(emoji);
+                  c.setTextSize(22);
+                  c.setGravity(Gravity.CENTER);
+                  setOn(c, on);
+                  return c;
+              }
+
+              private void setOn(TextView c, boolean on) {
+                  c.setBackground(oval(on ? Color.WHITE : Color.argb(70, 255, 255, 255)));
+                  c.setTextColor(on ? Color.parseColor("#1E88E5") : Color.WHITE);
+              }
+
+              private void soundState() {
+                  boolean n = am.getRingerMode() == AudioManager.RINGER_MODE_NORMAL;
+                  TextView c = (TextView) tSound.getChildAt(0);
+                  c.setText(n ? "🔔" : "📳");
+                  setOn(c, n);
+              }
+
+              private LinearLayout pill(String icon, String text, String action) {
+                  LinearLayout p = new LinearLayout(act);
+                  p.setGravity(Gravity.CENTER_VERTICAL);
+                  p.setBackground(round(Color.argb(60, 255, 255, 255), dp(40)));
+                  p.setPadding(dp(10), dp(10), dp(18), dp(10));
+                  p.addView(circle(icon, false), new LinearLayout.LayoutParams(dp(46), dp(46)));
+                  TextView tv = new TextView(act);
+                  tv.setText(text);
+                  tv.setTextColor(Color.WHITE);
+                  tv.setTextSize(16);
+                  tv.setPadding(dp(12), 0, 0, 0);
+                  p.addView(tv);
+                  p.setOnClickListener(v -> start(action));
+                  return p;
+              }
+
+              private TextView mediaBtn(String s, int code) {
+                  TextView t = new TextView(act);
+                  t.setText(s);
+                  t.setTextColor(Color.WHITE);
+                  t.setTextSize(26);
+                  t.setGravity(Gravity.CENTER);
+                  t.setPadding(dp(14), dp(6), dp(14), dp(6));
+                  t.setOnClickListener(v -> {
+                      am.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, code));
+                      am.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, code));
+                  });
+                  return t;
+              }
+
+              private LinearLayout tile(String emoji, String label, boolean on, Runnable r) {
+                  LinearLayout t = new LinearLayout(act);
+                  t.setOrientation(LinearLayout.VERTICAL);
+                  t.setGravity(Gravity.CENTER_HORIZONTAL);
+                  t.setPadding(0, dp(8), 0, dp(8));
+                  t.addView(circle(emoji, on), new LinearLayout.LayoutParams(dp(62), dp(62)));
+                  TextView l = new TextView(act);
+                  l.setText(label);
+                  l.setTextColor(Color.WHITE);
+                  l.setTextSize(12);
+                  l.setGravity(Gravity.CENTER);
+                  l.setPadding(0, dp(6), 0, 0);
+                  t.addView(l, new LinearLayout.LayoutParams(-2, -2));
+                  t.setOnClickListener(v -> r.run());
+                  return t;
+              }
+
+              private LinearLayout go(String emoji, String label, String action) {
+                  return tile(emoji, label, false, () -> start(action));
+              }
+
+              private void start(String action) {
+                  try {
+                      act.startActivity(new Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                      close();
+                  } catch (Exception e) {
+                      try {
+                          act.startActivity(new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                          close();
+                      } catch (Exception e2) { }
+                  }
+              }
+
+              public View getView() { return root; }
+
+              public boolean isOpen() { return open; }
+
+              public void open() {
+                  if (open) return;
+                  open = true;
+                  root.setVisibility(View.VISIBLE);
+                  root.setAlpha(0f);
+                  col.setTranslationY(-dp(80));
+                  root.animate().alpha(1f).setDuration(200);
+                  col.animate().translationY(0f).setDuration(250);
+              }
+
+              public void close() {
+                  if (!open) return;
+                  open = false;
+                  root.animate().alpha(0f).setDuration(180).withEndAction(() -> {
+                      if (!open) root.setVisibility(View.GONE);
+                  });
+              }
+
+              public void closeNow() {
+                  open = false;
+                  root.animate().cancel();
+                  root.setVisibility(View.GONE);
+              }
           }
           EOF
       - run: gradle assembleDebug --no-daemon
