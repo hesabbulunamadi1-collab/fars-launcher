@@ -32,8 +32,8 @@ jobs:
                   applicationId 'az.fars.launcher'
                   minSdk 28
                   targetSdk 34
-                  versionCode 3
-                  versionName '1.40'
+                  versionCode 4
+                  versionName '1.50'
               }
           }
           EOF
@@ -41,6 +41,7 @@ jobs:
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
             <uses-permission android:name="android.permission.INTERNET"/>
             <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
+            <uses-permission android:name="android.permission.USE_FINGERPRINT"/>
             <queries>
               <intent>
                 <action android:name="android.intent.action.MAIN"/>
@@ -83,6 +84,7 @@ jobs:
           import android.graphics.BitmapFactory;
           import android.graphics.Color;
           import android.hardware.biometrics.BiometricPrompt;
+          import android.hardware.fingerprint.FingerprintManager;
           import android.animation.ObjectAnimator;
           import android.animation.PropertyValuesHolder;
           import android.animation.ValueAnimator;
@@ -139,6 +141,9 @@ jobs:
 
           private void applyFp() {
               if (fp == null) return;
+              FrameLayout.LayoutParams flp = (FrameLayout.LayoutParams) fp.getLayoutParams();
+              flp.bottomMargin = sp.getInt("fpb", 220);
+              fp.setLayoutParams(flp);
               if (fpAnim != null) fpAnim.cancel();
               fp.setScaleX(1f); fp.setScaleY(1f); fp.setAlpha(1f); fp.setRotation(0f);
               String s = sp.getString("fp", "pulse");
@@ -169,8 +174,8 @@ jobs:
               private final BroadcastReceiver screenRx = new BroadcastReceiver() {
                   @Override public void onReceive(Context c, Intent i) {
                       String a = i.getAction();
-                      if (Intent.ACTION_SCREEN_OFF.equals(a)) showLock();
-                      else if (Intent.ACTION_SCREEN_ON.equals(a) && locked) authenticate();
+                      if (Intent.ACTION_SCREEN_OFF.equals(a)) { stopListening(); showLock(); }
+                      else if (Intent.ACTION_SCREEN_ON.equals(a) && locked) startListening();
                   }
               };
 
@@ -178,6 +183,11 @@ jobs:
                   @JavascriptInterface public String getAnim() { return sp.getString("anim", "slide"); }
                   @JavascriptInterface public void setAnim(String a) { sp.edit().putString("anim", a).apply(); }
           @JavascriptInterface public String getFp() { return sp.getString("fp", "pulse"); }
+              @JavascriptInterface public int getFpPos() { return sp.getInt("fpb", 220); }
+              @JavascriptInterface public void setFpPos(int px) {
+                  sp.edit().putInt("fpb", px).apply();
+                  runOnUiThread(() -> applyFp());
+              }
           @JavascriptInterface public void setFp(String a) {
               sp.edit().putString("fp", a).apply();
               runOnUiThread(() -> applyFp());
@@ -276,12 +286,12 @@ jobs:
                   lock.setTranslationY(0f);
                   lock.setScaleX(1f);
                   lock.setScaleY(1f);
-                  lock.setVisibility(View.VISIBLE);
+                  lock.setVisibility(View.VISIBLE); hint.setText("Barmaq izini sensora qoy");
           applyFp();
               }
 
               private void unlock() {
-                  String a = sp.getString("anim", "slide");
+                  stopListening(); String a = sp.getString("anim", "slide");
                   Runnable end = () -> { lock.setVisibility(View.GONE); locked = false; };
                   if (a.equals("none")) { end.run(); return; }
                   ViewPropertyAnimator p = lock.animate().setDuration(350);
@@ -293,10 +303,10 @@ jobs:
 
               private void authenticate() {
                   if (!locked || prompting) return;
-                  prompting = true;
+                  prompting = true; stopListening();
                   BiometricPrompt bp = new BiometricPrompt.Builder(this)
                       .setTitle("Fars UI")
-                      .setNegativeButton("Ləğv et", getMainExecutor(), (d, w) -> prompting = false)
+                      .setNegativeButton("Ləğv et", getMainExecutor(), (d, w) -> { prompting = false; startListening(); })
                       .build();
                   cancel = new CancellationSignal();
                   bp.authenticate(cancel, getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
@@ -309,6 +319,49 @@ jobs:
                           hint.setText("Yenidən yuxarı sürüşdür");
                       }
                   });
+              }
+
+              private FingerprintManager fm;
+              private CancellationSignal fpCancel;
+              private boolean listening = false;
+
+              private void startListening() {
+                  if (!locked || listening || prompting) return;
+                  try {
+                      fm = getSystemService(FingerprintManager.class);
+                      if (fm == null || !fm.isHardwareDetected() || !fm.hasEnrolledFingerprints()) {
+                          authenticate();
+                          return;
+                      }
+                      fpCancel = new CancellationSignal();
+                      listening = true;
+                      fm.authenticate(null, fpCancel, 0, new FingerprintManager.AuthenticationCallback() {
+                          @Override public void onAuthenticationSucceeded(FingerprintManager.AuthenticationResult r) {
+                              listening = false;
+                              unlock();
+                          }
+                          @Override public void onAuthenticationFailed() {
+                              hint.setText("Tanınmadı, yenidən qoy");
+                              ObjectAnimator.ofFloat(fp, "translationX", 0f, -25f, 25f, -15f, 15f, 0f).setDuration(350).start();
+                          }
+                          @Override public void onAuthenticationHelp(int code, CharSequence msg) {
+                              hint.setText(msg);
+                          }
+                          @Override public void onAuthenticationError(int code, CharSequence msg) {
+                              listening = false;
+                              if (code != FingerprintManager.FINGERPRINT_ERROR_CANCELED) hint.setText(msg + " — yuxarı sürüşdür");
+                          }
+                      }, null);
+                  } catch (Exception e) {
+                      listening = false;
+                      authenticate();
+                  }
+              }
+
+              private void stopListening() {
+                  if (fpCancel != null) { try { fpCancel.cancel(); } catch (Exception e) { } }
+                  fpCancel = null;
+                  listening = false;
               }
 
               private void showApps() {
@@ -328,7 +381,7 @@ jobs:
                   web.evaluateJavascript("document.querySelectorAll('.app').forEach(a=>a.close())", null);
               }
 
-              @Override protected void onResume() { super.onResume(); if (locked) authenticate(); }
+              @Override protected void onResume() { super.onResume(); if (locked) startListening(); }
 
               @Override protected void onDestroy() {
                   super.onDestroy();
