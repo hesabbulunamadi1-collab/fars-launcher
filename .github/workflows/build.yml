@@ -204,36 +204,37 @@ jobs:
            private final String[] LANG_CODES = {"az", "en", "ru", "tr"};
            private final String[] LANG_NAMES = {"Azərbaycanca", "English", "Русский", "Türkçe"};
            private static final java.util.HashMap<String, String[]> TR = new java.util.HashMap<>();
-           private static void p(String az, String en, String ru, String tr) { TR.put(az, new String[]{en, ru, tr}); }
            static {
-            p("Başla", "Start", "Начать", "Başla");
-            p("Geri", "Back", "Назад", "Geri");
-            p("Sonrakı", "Next", "Далее", "İleri");
-            p("Bitir", "Finish", "Готово", "Bitir");
-            p("Fars UI ilə tanış ol", "Get to know Fars UI", "Знакомство с Fars UI", "Fars UI ile tanış");
-            p("Şərtlər və qaydalar", "Terms and conditions", "Условия и правила", "Şartlar ve koşullar");
-            p("Davam etmək üçün qaydaları qəbul et.", "Accept the terms to continue.", "Примите условия, чтобы продолжить.", "Devam etmek için koşulları kabul et.");
-            p("İnternet bağlantısı", "Internet connection", "Подключение к интернету", "İnternet bağlantısı");
-            p("Yeniləmələr və xidmətlər üçün şəbəkə seç. İstəsən keçə bilərsən.", "Pick a network for updates and services. You can skip this.", "Выберите сеть для обновлений и служб. Можно пропустить.", "Güncellemeler ve hizmetler için ağ seç. İstersen atlayabilirsin.");
-            p("Kilid ekranı", "Lock screen", "Экран блокировки", "Kilit ekranı");
-            p("Kilid ekranının davranışını seç.", "Choose how the lock screen behaves.", "Выберите поведение экрана блокировки.", "Kilit ekranının davranışını seç.");
-            p("Görünüş və effektlər", "Appearance and effects", "Вид и эффекты", "Görünüm ve efektler");
-            p("Sonra ayarlardan dəyişə bilərsən.", "You can change this later in settings.", "Позже можно изменить в настройках.", "Daha sonra ayarlardan değiştirebilirsin.");
-            p("Hər şey hazırlanır…", "Getting everything ready…", "Всё готовится…", "Her şey hazırlanıyor…");
-            p("Bir az gözlə.", "Just a moment.", "Немного подождите.", "Biraz bekle.");
-            p("Hamısını qəbul et", "Accept all", "Принять всё", "Hepsini kabul et");
-            p("Fars UI xidmət şərtləri (məcburi)", "Fars UI terms of service (required)", "Условия использования Fars UI (обязательно)", "Fars UI hizmet şartları (zorunlu)");
-            p("Məxfilik siyasəti (məcburi)", "Privacy policy (required)", "Политика конфиденциальности (обязательно)", "Gizlilik politikası (zorunlu)");
-            p("Açıq", "On", "Вкл", "Açık");
-            p("Bağlı", "Off", "Выкл", "Kapalı");
-            p("📶  Wi\u2011Fi şəbəkəsi seç", "📶  Choose Wi\u2011Fi network", "📶  Выбрать сеть Wi\u2011Fi", "📶  Wi\u2011Fi ağı seç");
-            p("Kilid açılış animasiyası", "Unlock animation", "Анимация разблокировки", "Kilit açma animasyonu");
-            p("Yoxdur", "None", "Нет", "Yok");
-            p("Barmaq izi rejimi", "Fingerprint mode", "Режим отпечатка", "Parmak izi modu");
-            p("Pəncərə ilə", "With dialog", "С окном", "Pencere ile");
-            p("Birbaşa sensor", "Direct sensor", "Прямой датчик", "Doğrudan sensör");
-            p("Animasiyalar", "Animations", "Анимации", "Animasyonlar");
-            p("🔔  Bildiriş icazəsi ver", "🔔  Allow notifications", "🔔  Разрешить уведомления", "🔔  Bildirim izni ver");
+            for (String r : new String[]{
+             "Başla|Start|Начать|Başla",
+             "Geri|Back|Назад|Geri",
+             "Sonrakı|Next|Далее|İleri",
+             "Bitir|Finish|Готово|Bitir",
+             "Fars UI ilə tanış ol|Get to know Fars UI|Знакомство с Fars UI|Fars UI ile tanış",
+             "Şərtlər və qaydalar|Terms and conditions|Условия и правила|Şartlar ve koşullar",
+             "Davam etmək üçün qaydaları qəbul et.|Accept the terms to continue.|Примите условия, чтобы продолжить.|Devam etmek için koşulları kabul et.",
+             "İnternet bağlantısı|Internet connection|Подключение к интернету|İnternet bağlantısı",
+             "Yeniləmələr və xidmətlər üçün şəbəkə seç. İstəsən keçə bilərsən.|Pick a network for updates and services. You can skip this.|Выберите сеть для обновлений и служб. Можно пропустить.|Güncellemeler ve hizmetler için ağ seç. İstersen atlayabilirsin.",
+             "Kilid ekranı|Lock screen|Экран блокировки|Kilit ekranı",
+             "Kilid ekranının davranışını seç.|Choose how the lock screen behaves.|Выберите поведение экрана блокировки.|Kilit ekranının davranışını seç.",
+             "Görünüş və effektlər|Appearance and effects|Вид и эффекты|Görünüm ve efektler",
+             "Sonra ayarlardan dəyişə bilərsən.|You can change this later in settings.|Позже можно изменить в настройках.|Daha sonra ayarlardan değiştirebilirsin.",
+             "Hər şey hazırlanır…|Getting everything ready…|Всё готовится…|Her şey hazırlanıyor…",
+             "Bir az gözlə.|Just a moment.|Немного подождите.|Biraz bekle.",
+             "Hamısını qəbul et|Accept all|Принять всё|Hepsini kabul et",
+             "Fars UI xidmət şərtləri (məcburi)|Fars UI terms of service (required)|Условия использования Fars UI (обязательно)|Fars UI hizmet şartları (zorunlu)",
+             "Məxfilik siyasəti (məcburi)|Privacy policy (required)|Политика конфиденциальности (обязательно)|Gizlilik politikası (zorunlu)",
+             "Açıq|On|Вкл|Açık",
+             "Bağlı|Off|Выкл|Kapalı",
+             "📶  Wi\u2011Fi şəbəkəsi seç|📶  Choose Wi\u2011Fi network|📶  Выбрать сеть Wi\u2011Fi|📶  Wi\u2011Fi ağı seç",
+             "Kilid açılış animasiyası|Unlock animation|Анимация разблокировки|Kilit açma animasyonu",
+             "Yoxdur|None|Нет|Yok",
+             "Barmaq izi rejimi|Fingerprint mode|Режим отпечатка|Parmak izi modu",
+             "Pəncərə ilə|With dialog|С окном|Pencere ile",
+             "Birbaşa sensor|Direct sensor|Прямой датчик|Doğrudan sensör",
+             "Animasiyalar|Animations|Анимации|Animasyonlar",
+             "🔔  Bildiriş icazəsi ver|🔔  Allow notifications|🔔  Разрешить уведомления|🔔  Bildirim izni ver"
+            }) { String[] q = r.split("\\|"); TR.put(q[0], new String[]{q[1], q[2], q[3]}); }
            }
            private String lang() { return sp.getString("lang", "az"); }
            private String tr(String az) {
@@ -285,17 +286,14 @@ jobs:
             FrameLayout.LayoutParams fl = new FrameLayout.LayoutParams(-1, dp(52), Gravity.BOTTOM);
             fl.setMargins(dp(24), 0, dp(24), dp(56));
             welcome.addView(wFoot, fl);
-            langBtn = new TextView(this);
-            langBtn.setTextColor(Color.WHITE);
-            langBtn.setTextSize(15);
-            langBtn.setTypeface(Typeface.DEFAULT_BOLD);
-            langBtn.setGravity(Gravity.CENTER);
-            langBtn.setPadding(dp(22), dp(11), dp(22), dp(11));
-            langBtn.setBackground(rounded(Color.argb(55, 255, 255, 255), dp(24)));
-            langBtn.setOnClickListener(x -> pickLang());
-            FrameLayout.LayoutParams ll = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-            ll.topMargin = (int) (getResources().getDisplayMetrics().heightPixels * 0.27f);
-            welcome.addView(langBtn, ll);
+            langBtn = txt("", 15, Color.WHITE, true);
+           langBtn.setGravity(Gravity.CENTER);
+           langBtn.setPadding(dp(22), dp(11), dp(22), dp(11));
+           langBtn.setBackground(rounded(Color.argb(55, 255, 255, 255), dp(24)));
+           langBtn.setOnClickListener(x -> pickLang());
+           FrameLayout.LayoutParams ll = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+           ll.topMargin = (int) (getResources().getDisplayMetrics().heightPixels * 0.27f);
+           welcome.addView(langBtn, ll);
             rootView.addView(welcome, Math.max(0, rootView.getChildCount() - 1), new FrameLayout.LayoutParams(-1, -1));
             drawStep();
            }
@@ -979,24 +977,13 @@ jobs:
            }
            private void realApp(String k) {
             try {
-             Intent i = null;
-             if (k.equals("camera")) {
-              i = new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE);
-             } else if (k.equals("phone")) {
-              i = new Intent(Intent.ACTION_DIAL);
-             } else if (k.equals("google")) {
-              i = getPackageManager().getLaunchIntentForPackage("com.google.android.googlequicksearchbox");
-              if (i == null) i = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.google.com"));
-             } else if (k.equals("browser")) {
-              try { i = Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_BROWSER); } catch (Exception e) { i = null; }
-              if (i == null) i = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.google.com"));
-             }
-             if (i == null) return;
-             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-             startActivity(i);
-            } catch (Exception e) {
-             android.widget.Toast.makeText(this, "Tətbiq açılmadı", android.widget.Toast.LENGTH_SHORT).show();
-            }
+             Intent i = k.equals("camera") ? new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE)
+              : k.equals("phone") ? new Intent(Intent.ACTION_DIAL)
+              : k.equals("google") ? getPackageManager().getLaunchIntentForPackage("com.google.android.googlequicksearchbox")
+              : Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_BROWSER);
+             if (i == null) i = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.google.com"));
+             startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            } catch (Exception e) { }
            }
            private void showApps() {
             PackageManager pm = getPackageManager();
@@ -2000,8 +1987,28 @@ jobs:
            var r = window.__farsSpeed;
            document.getAnimations().forEach(function (a) { if (a.playbackRate !== r) a.playbackRate = r; });
            }, 100);
-           var REAL = {
-           camera: ["kamera", "camera", "kamerа"],
-           phone: ["telefon", "zəng", "zeng", "phone", "call", "calls", "dialer"],
-           google: ["google"],
-           browser: ["brauzer", "browser", "
+           var REAL = {camera: ["kamera", "camera"], phone: ["telefon", "zəng", "zeng", "phone", "call"],
+           google: ["google"], browser: ["brauzer", "browser", "chrome", "internet"]};
+           function realKey(el) {
+           for (var n = 0; el && n < 5 && el !== document.body; n++, el = el.parentElement) {
+            var tx = el.textContent || "";
+            if (tx.length > 24) continue;
+            var t = tx.toLowerCase().replace(/[^a-zəıöüçşğ]/g, "");
+            for (var k in REAL) if (REAL[k].indexOf(t) >= 0) return k;
+           }
+           }
+           document.addEventListener("click", function (ev) {
+           var k = window.Android && realKey(ev.target);
+           if (!k) return;
+           ev.stopPropagation(); ev.preventDefault();
+           Android.openApp(k);
+           }, true);
+
+           var splashTicks = 0;
+           function skipSplash() {
+           if (window.__farsSplashDone || splashTicks++ > 150) return;
+           var btn, label;
+           document.querySelectorAll("*").forEach(function (e) {
+            if (e.childElementCount) return;
+            var t = (e.textContent || "").trim();
+      
