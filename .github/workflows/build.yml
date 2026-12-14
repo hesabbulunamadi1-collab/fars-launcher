@@ -3,6 +3,7 @@ on: [push, workflow_dispatch]
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions: {contents: write}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -1990,5 +1991,4 @@ jobs:
            setTimeout(window.__farsApply, 300);
           })();
           EOF
-      - run: gradle assembleDebug --no-daemon
-  
+      - run: 
