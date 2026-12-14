@@ -166,11 +166,7 @@ jobs:
             @JavascriptInterface public void openSettings() { runOnUiThread(() -> openSettingsPanel()); }
             @JavascriptInterface public void openCustomize() { runOnUiThread(() -> showCustomizePreview()); }
             @JavascriptInterface public void openControlCenter() { runOnUiThread(() -> cc.open()); }
-            @JavascriptInterface public boolean openApp(String key) {
-             final String k = key;
-             runOnUiThread(() -> realApp(k));
-             return true;
-            }
+            @JavascriptInterface public void openApp(String k) { runOnUiThread(() -> realApp(k)); }
            }
            @Override public void onWindowFocusChanged(boolean hasFocus) {
             super.onWindowFocusChanged(hasFocus);
@@ -199,40 +195,20 @@ jobs:
            private TextView hello;
            private LinearLayout wBody, wFoot;
            private final int MAG = 0xFFD400FF;
-           private TextView langBtn;
-           private int helloGen = 0;
-           private final String[] LANG_CODES = {"az", "en", "ru", "tr"};
-           private final String[] LANG_NAMES = {"Azərbaycanca", "English", "Русский", "Türkçe"};
+           private TextView langBtn; private int helloGen = 0;
+           private final String[] LANG_CODES = {"az", "en", "ru", "tr"}, LANG_NAMES = {"Azərbaycanca", "English", "Русский", "Türkçe"};
            private static final java.util.HashMap<String, String[]> TR = new java.util.HashMap<>();
            static {
             for (String r : new String[]{
-             "Başla|Start|Начать|Başla",
-             "Geri|Back|Назад|Geri",
-             "Sonrakı|Next|Далее|İleri",
-             "Bitir|Finish|Готово|Bitir",
-             "Fars UI ilə tanış ol|Get to know Fars UI|Знакомство с Fars UI|Fars UI ile tanış",
-             "Şərtlər və qaydalar|Terms and conditions|Условия и правила|Şartlar ve koşullar",
-             "Davam etmək üçün qaydaları qəbul et.|Accept the terms to continue.|Примите условия, чтобы продолжить.|Devam etmek için koşulları kabul et.",
-             "İnternet bağlantısı|Internet connection|Подключение к интернету|İnternet bağlantısı",
-             "Yeniləmələr və xidmətlər üçün şəbəkə seç. İstəsən keçə bilərsən.|Pick a network for updates and services. You can skip this.|Выберите сеть для обновлений и служб. Можно пропустить.|Güncellemeler ve hizmetler için ağ seç. İstersen atlayabilirsin.",
-             "Kilid ekranı|Lock screen|Экран блокировки|Kilit ekranı",
-             "Kilid ekranının davranışını seç.|Choose how the lock screen behaves.|Выберите поведение экрана блокировки.|Kilit ekranının davranışını seç.",
-             "Görünüş və effektlər|Appearance and effects|Вид и эффекты|Görünüm ve efektler",
-             "Sonra ayarlardan dəyişə bilərsən.|You can change this later in settings.|Позже можно изменить в настройках.|Daha sonra ayarlardan değiştirebilirsin.",
-             "Hər şey hazırlanır…|Getting everything ready…|Всё готовится…|Her şey hazırlanıyor…",
-             "Bir az gözlə.|Just a moment.|Немного подождите.|Biraz bekle.",
-             "Hamısını qəbul et|Accept all|Принять всё|Hepsini kabul et",
-             "Fars UI xidmət şərtləri (məcburi)|Fars UI terms of service (required)|Условия использования Fars UI (обязательно)|Fars UI hizmet şartları (zorunlu)",
-             "Məxfilik siyasəti (məcburi)|Privacy policy (required)|Политика конфиденциальности (обязательно)|Gizlilik politikası (zorunlu)",
-             "Açıq|On|Вкл|Açık",
-             "Bağlı|Off|Выкл|Kapalı",
-             "📶  Wi\u2011Fi şəbəkəsi seç|📶  Choose Wi\u2011Fi network|📶  Выбрать сеть Wi\u2011Fi|📶  Wi\u2011Fi ağı seç",
-             "Kilid açılış animasiyası|Unlock animation|Анимация разблокировки|Kilit açma animasyonu",
-             "Yoxdur|None|Нет|Yok",
-             "Barmaq izi rejimi|Fingerprint mode|Режим отпечатка|Parmak izi modu",
-             "Pəncərə ilə|With dialog|С окном|Pencere ile",
-             "Birbaşa sensor|Direct sensor|Прямой датчик|Doğrudan sensör",
-             "Animasiyalar|Animations|Анимации|Animasyonlar",
+             "Başla|Start|Начать|Başla", "Geri|Back|Назад|Geri", "Sonrakı|Next|Далее|İleri",
+             "Bitir|Finish|Готово|Bitir", "Fars UI ilə tanış ol|Get to know Fars UI|Знакомство с Fars UI|Fars UI ile tanış", "Şərtlər və qaydalar|Terms and conditions|Условия и правила|Şartlar ve koşullar",
+             "Davam etmək üçün qaydaları qəbul et.|Accept the terms to continue.|Примите условия, чтобы продолжить.|Devam etmek için koşulları kabul et.", "İnternet bağlantısı|Internet connection|Подключение к интернету|İnternet bağlantısı", "Yeniləmələr və xidmətlər üçün şəbəkə seç. İstəsən keçə bilərsən.|Pick a network for updates and services. You can skip this.|Выберите сеть для обновлений и служб. Можно пропустить.|Güncellemeler ve hizmetler için ağ seç. İstersen atlayabilirsin.",
+             "Kilid ekranı|Lock screen|Экран блокировки|Kilit ekranı", "Kilid ekranının davranışını seç.|Choose how the lock screen behaves.|Выберите поведение экрана блокировки.|Kilit ekranının davranışını seç.", "Görünüş və effektlər|Appearance and effects|Вид и эффекты|Görünüm ve efektler",
+             "Sonra ayarlardan dəyişə bilərsən.|You can change this later in settings.|Позже можно изменить в настройках.|Daha sonra ayarlardan değiştirebilirsin.", "Hər şey hazırlanır…|Getting everything ready…|Всё готовится…|Her şey hazırlanıyor…", "Bir az gözlə.|Just a moment.|Немного подождите.|Biraz bekle.",
+             "Hamısını qəbul et|Accept all|Принять всё|Hepsini kabul et", "Fars UI xidmət şərtləri (məcburi)|Fars UI terms of service (required)|Условия использования Fars UI (обязательно)|Fars UI hizmet şartları (zorunlu)", "Məxfilik siyasəti (məcburi)|Privacy policy (required)|Политика конфиденциальности (обязательно)|Gizlilik politikası (zorunlu)",
+             "Açıq|On|Вкл|Açık", "Bağlı|Off|Выкл|Kapalı", "📶  Wi\u2011Fi şəbəkəsi seç|📶  Choose Wi\u2011Fi network|📶  Выбрать сеть Wi\u2011Fi|📶  Wi\u2011Fi ağı seç",
+             "Kilid açılış animasiyası|Unlock animation|Анимация разблокировки|Kilit açma animasyonu", "Yoxdur|None|Нет|Yok", "Barmaq izi rejimi|Fingerprint mode|Режим отпечатка|Parmak izi modu",
+             "Pəncərə ilə|With dialog|С окном|Pencere ile", "Birbaşa sensor|Direct sensor|Прямой датчик|Doğrudan sensör", "Animasiyalar|Animations|Анимации|Animasyonlar",
              "🔔  Bildiriş icazəsi ver|🔔  Allow notifications|🔔  Разрешить уведомления|🔔  Bildirim izni ver"
             }) { String[] q = r.split("\\|"); TR.put(q[0], new String[]{q[1], q[2], q[3]}); }
            }
@@ -241,22 +217,16 @@ jobs:
             String l = lang();
             if (l.equals("az")) return az;
             String[] r = TR.get(az);
-            if (r == null) return az;
-            return l.equals("en") ? r[0] : l.equals("ru") ? r[1] : r[2];
+            return r == null ? az : l.equals("en") ? r[0] : l.equals("ru") ? r[1] : r[2];
            }
            private void updateLangBtn() {
             if (langBtn == null) return;
-            String l = lang();
             String n = LANG_NAMES[0];
-            for (int i = 0; i < LANG_CODES.length; i++) if (LANG_CODES[i].equals(l)) n = LANG_NAMES[i];
-            langBtn.setText("🌐  " + n + "  ▾");
-            langBtn.setVisibility(wStep == 0 ? View.VISIBLE : View.GONE);
+            for (int i = 0; i < LANG_CODES.length; i++) if (LANG_CODES[i].equals(lang())) n = LANG_NAMES[i];
+            langBtn.setText("🌐  " + n + "  ▾"); langBtn.setVisibility(wStep == 0 ? View.VISIBLE : View.GONE);
            }
            private void pickLang() {
-            new AlertDialog.Builder(this).setItems(LANG_NAMES, (d, i) -> {
-             sp.edit().putString("lang", LANG_CODES[i]).apply();
-             drawStep();
-            }).show();
+            new AlertDialog.Builder(this).setItems(LANG_NAMES, (d, i) -> { sp.edit().putString("lang", LANG_CODES[i]).apply(); drawStep(); }).show();
            }
 
            private void showWelcome() {
@@ -287,13 +257,10 @@ jobs:
             fl.setMargins(dp(24), 0, dp(24), dp(56));
             welcome.addView(wFoot, fl);
             langBtn = txt("", 15, Color.WHITE, true);
-           langBtn.setGravity(Gravity.CENTER);
-           langBtn.setPadding(dp(22), dp(11), dp(22), dp(11));
-           langBtn.setBackground(rounded(Color.argb(55, 255, 255, 255), dp(24)));
-           langBtn.setOnClickListener(x -> pickLang());
+           langBtn.setGravity(Gravity.CENTER); langBtn.setPadding(dp(22), dp(11), dp(22), dp(11));
+           langBtn.setBackground(rounded(Color.argb(55, 255, 255, 255), dp(24))); langBtn.setOnClickListener(x -> pickLang());
            FrameLayout.LayoutParams ll = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-           ll.topMargin = (int) (getResources().getDisplayMetrics().heightPixels * 0.27f);
-           welcome.addView(langBtn, ll);
+           ll.topMargin = (int) (getResources().getDisplayMetrics().heightPixels * 0.27f); welcome.addView(langBtn, ll);
             rootView.addView(welcome, Math.max(0, rootView.getChildCount() - 1), new FrameLayout.LayoutParams(-1, -1));
             drawStep();
            }
@@ -2011,4 +1978,17 @@ jobs:
            document.querySelectorAll("*").forEach(function (e) {
             if (e.childElementCount) return;
             var t = (e.textContent || "").trim();
-      
+            if (t === "Başla") btn = btn || e; else if (t === "Fars UI") label = label || e;
+           });
+           if (!btn) return;
+           if (label) label.style.display = "none";
+           window.__farsSplashDone = true;
+           btn.click();
+           }
+           setInterval(skipSplash, 200);
+           setInterval(function () { fixVersion(); inject(); }, 600);
+           setTimeout(window.__farsApply, 300);
+          })();
+          EOF
+      - run: gradle assembleDebug --no-daemon
+  
