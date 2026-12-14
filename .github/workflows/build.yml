@@ -1585,361 +1585,7 @@ jobs:
               }
           }
           EOF
-          cat > app/src/main/java/az/fars/launcher/DynamicIsland.java <<'EOF'
-          package az.fars.launcher;
-
-          import android.app.Notification;
-          import android.animation.ValueAnimator;
-          import android.content.BroadcastReceiver;
-          import android.content.ComponentName;
-          import android.content.Context;
-          import android.content.Intent;
-          import android.content.IntentFilter;
-          import android.content.SharedPreferences;
-          import android.content.pm.PackageManager;
-          import android.graphics.Color;
-          import android.graphics.Typeface;
-          import android.graphics.drawable.GradientDrawable;
-          import android.hardware.camera2.CameraManager;
-          import android.media.MediaMetadata;
-          import android.media.session.MediaController;
-          import android.media.session.MediaSessionManager;
-          import android.media.session.PlaybackState;
-          import android.os.BatteryManager;
-          import android.os.Handler;
-          import android.os.Looper;
-          import android.service.notification.StatusBarNotification;
-          import android.text.TextUtils;
-          import android.view.Gravity;
-          import android.view.View;
-          import android.view.animation.OvershootInterpolator;
-          import android.widget.FrameLayout;
-          import android.widget.LinearLayout;
-          import android.widget.TextView;
-          import java.util.ArrayList;
-          import java.util.List;
-
-          public class DynamicIsland {
-              private final Context ctx;
-              private final SharedPreferences sp;
-              private final Handler h = new Handler(Looper.getMainLooper());
-              private final LinearLayout pill;
-              private final TextView icon, title, sub, right, bPrev, bPlay, bNext;
-              private final LinearLayout col;
-              private final int cw, ch, ew, eh;
-              private boolean shown = false, expanded = false, transientOn = false;
-              private boolean torchOn = false, musicPlaying = false;
-              private String lastTrack = "", musicTitle = "", musicArtist = "";
-              private MediaController mc;
-              private final List<MediaController> ctrls = new ArrayList<>();
-              private final List<MediaController.Callback> cbs = new ArrayList<>();
-              private MediaSessionManager msm;
-              private ComponentName listener;
-              private ValueAnimator sizeAnim;
-              private Runnable endTransient = new Runnable() { @Override public void run() { transientOn = false; refresh(); } };
-
-              private int dp(int v) { return (int) (v * ctx.getResources().getDisplayMetrics().density); }
-
-              private TextView tv(String s, int size, int color, boolean bold) {
-                  TextView t = new TextView(ctx);
-                  t.setText(s);
-                  t.setTextSize(size);
-                  t.setTextColor(color);
-                  if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
-                  t.setSingleLine(true);
-                  t.setEllipsize(TextUtils.TruncateAt.END);
-                  return t;
-              }
-
-              public DynamicIsland(Context c) {
-                  ctx = c;
-                  sp = c.getSharedPreferences("fars", Context.MODE_PRIVATE);
-                  int sw = c.getResources().getDisplayMetrics().widthPixels;
-                  cw = dp(126); ch = dp(36);
-                  ew = Math.min(sw - dp(24), dp(360)); eh = dp(76);
-
-                  pill = new LinearLayout(c);
-                  pill.setOrientation(LinearLayout.HORIZONTAL);
-                  pill.setGravity(Gravity.CENTER_VERTICAL);
-                  pill.setPadding(dp(14), 0, dp(14), 0);
-                  GradientDrawable bg = new GradientDrawable();
-                  bg.setColor(Color.BLACK);
-                  bg.setCornerRadius(dp(40));
-                  pill.setBackground(bg);
-                  pill.setElevation(dp(8));
-                  pill.setVisibility(View.GONE);
-
-                  icon = tv("", 20, Color.WHITE, false);
-                  pill.addView(icon);
-
-                  col = new LinearLayout(c);
-                  col.setOrientation(LinearLayout.VERTICAL);
-                  col.setPadding(dp(12), 0, dp(8), 0);
-                  title = tv("", 15, Color.WHITE, true);
-                  sub = tv("", 13, Color.argb(180, 255, 255, 255), false);
-                  col.addView(title);
-                  col.addView(sub);
-                  pill.addView(col, new LinearLayout.LayoutParams(0, -2, 1f));
-
-                  right = tv("", 14, Color.WHITE, true);
-                  LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-2, -2);
-                  rl.leftMargin = dp(8);
-                  View spacer = new View(c);
-                  pill.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
-                  pill.addView(right, rl);
-
-                  bPrev = tv("⏮", 20, Color.WHITE, false);
-                  bPlay = tv("⏯", 20, Color.WHITE, false);
-                  bNext = tv("⏭", 20, Color.WHITE, false);
-                  for (TextView b : new TextView[]{bPrev, bPlay, bNext}) {
-                      b.setPadding(dp(6), dp(6), dp(6), dp(6));
-                      b.setVisibility(View.GONE);
-                      pill.addView(b);
-                  }
-                  bPrev.setOnClickListener(v -> { if (mc != null) mc.getTransportControls().skipToPrevious(); });
-                  bNext.setOnClickListener(v -> { if (mc != null) mc.getTransportControls().skipToNext(); });
-                  bPlay.setOnClickListener(v -> {
-                      if (mc == null) return;
-                      if (musicPlaying) mc.getTransportControls().pause(); else mc.getTransportControls().play();
-                  });
-                  pill.setOnClickListener(v -> {
-                      if (!expanded && (musicPlaying || !musicTitle.isEmpty())) showTransient("🎵", musicTitle, musicArtist, true, 5000);
-                  });
-
-                  FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(cw, ch, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-                  int sb = 0;
-                  int rid = c.getResources().getIdentifier("status_bar_height", "dimen", "android");
-                  if (rid > 0) sb = c.getResources().getDimensionPixelSize(rid);
-                  lp.topMargin = Math.max(dp(4), (sb - ch) / 2);
-                  pill.setLayoutParams(lp);
-              }
-
-              public View getView() { return pill; }
-
-              private boolean enabled() { return !sp.getString("island", "on").equals("off"); }
-
-              public void onSettingChanged() { if (!enabled()) hideNow(); else refresh(); }
-
-              public void start() {
-                  try {
-                      CameraManager cm = (CameraManager) ctx.getSystemService(Context.CAMERA_SERVICE);
-                      cm.registerTorchCallback(new CameraManager.TorchCallback() {
-                          @Override public void onTorchModeChanged(String id, boolean on) {
-                              if (on == torchOn) return;
-                              torchOn = on;
-                              if (on) showTransient("🔦", "Fənər", "Açıqdır", false, 2200);
-                              else showTransient("🔦", "Fənər", "Söndürüldü", false, 1500);
-                          }
-                      }, h);
-                  } catch (Exception e) { }
-                  IntentFilter f = new IntentFilter(Intent.ACTION_POWER_CONNECTED);
-                  ctx.registerReceiver(power, f);
-                  listener = new ComponentName(ctx, FarsNotifService.class);
-                  msm = (MediaSessionManager) ctx.getSystemService(Context.MEDIA_SESSION_SERVICE);
-                  onListenerConnected();
-                  refresh();
-              }
-
-              public void stop() {
-                  try { ctx.unregisterReceiver(power); } catch (Exception e) { }
-                  clearCtrls();
-                  h.removeCallbacksAndMessages(null);
-              }
-
-              private final BroadcastReceiver power = new BroadcastReceiver() {
-                  @Override public void onReceive(Context c, Intent i) {
-                      Intent b = c.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
-                      int lvl = -1;
-                      if (b != null) {
-                          int l = b.getIntExtra(BatteryManager.EXTRA_LEVEL, -1), s = b.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
-                          if (l >= 0 && s > 0) lvl = l * 100 / s;
-                      }
-                      showTransient("⚡", "Şarj olunur", lvl >= 0 ? lvl + "%" : "", false, 2500);
-                  }
-              };
-
-              // ---------- music ----------
-              public void onListenerConnected() {
-                  h.post(() -> {
-                      try {
-                          msm.addOnActiveSessionsChangedListener(list -> bindSessions(list), listener, h);
-                          bindSessions(msm.getActiveSessions(listener));
-                      } catch (SecurityException e) { }
-                  });
-              }
-
-              private void clearCtrls() {
-                  for (int i = 0; i < ctrls.size(); i++) {
-                      try { ctrls.get(i).unregisterCallback(cbs.get(i)); } catch (Exception e) { }
-                  }
-                  ctrls.clear();
-                  cbs.clear();
-              }
-
-              private void bindSessions(List<MediaController> list) {
-                  clearCtrls();
-                  if (list != null) {
-                      for (MediaController c : list) {
-                          MediaController.Callback cb = new MediaController.Callback() {
-                              @Override public void onPlaybackStateChanged(PlaybackState s) { evalMusic(); }
-                              @Override public void onMetadataChanged(MediaMetadata m) { evalMusic(); }
-                          };
-                          c.registerCallback(cb, h);
-                          ctrls.add(c);
-                          cbs.add(cb);
-                      }
-                  }
-                  evalMusic();
-              }
-
-              private void evalMusic() {
-                  MediaController pick = null;
-                  for (MediaController c : ctrls) {
-                      PlaybackState s = c.getPlaybackState();
-                      if (s != null && s.getState() == PlaybackState.STATE_PLAYING) { pick = c; break; }
-                  }
-                  boolean was = musicPlaying;
-                  musicPlaying = pick != null;
-                  MediaController src = pick != null ? pick : (ctrls.isEmpty() ? null : ctrls.get(0));
-                  mc = src;
-                  if (src != null) {
-                      MediaMetadata m = src.getMetadata();
-                      if (m != null) {
-                          CharSequence t = m.getText(MediaMetadata.METADATA_KEY_TITLE);
-                          CharSequence a = m.getText(MediaMetadata.METADATA_KEY_ARTIST);
-                          musicTitle = t != null ? t.toString() : "Mahnı";
-                          musicArtist = a != null ? a.toString() : "";
-                      }
-                  }
-                  String key = musicTitle + "|" + musicArtist;
-                  if (musicPlaying && (!was || !key.equals(lastTrack))) {
-                      lastTrack = key;
-                      showTransient("🎵", musicTitle, musicArtist, true, 3500);
-                  } else {
-                      if (!musicPlaying) lastTrack = "";
-                      refresh();
-                  }
-              }
-
-              // ---------- notifications ----------
-              public void onNotification(StatusBarNotification sbn) {
-                  h.post(() -> {
-                      if (!enabled()) return;
-                      Notification n = sbn.getNotification();
-                      if (n == null || sbn.getPackageName().equals(ctx.getPackageName())) return;
-                      if ((n.flags & Notification.FLAG_GROUP_SUMMARY) != 0 || sbn.isOngoing()) return;
-                      String cat = n.category;
-                      if (Notification.CATEGORY_TRANSPORT.equals(cat) || Notification.CATEGORY_SERVICE.equals(cat)
-                          || Notification.CATEGORY_PROGRESS.equals(cat) || Notification.CATEGORY_SYSTEM.equals(cat)) return;
-                      CharSequence t = n.extras.getCharSequence(Notification.EXTRA_TITLE);
-                      CharSequence x = n.extras.getCharSequence(Notification.EXTRA_TEXT);
-                      String app = "";
-                      try {
-                          PackageManager pm = ctx.getPackageManager();
-                          app = pm.getApplicationLabel(pm.getApplicationInfo(sbn.getPackageName(), 0)).toString();
-                      } catch (Exception e) { }
-                      String ic = Notification.CATEGORY_CALL.equals(cat) ? "📞"
-                          : (Notification.CATEGORY_MESSAGE.equals(cat) ? "💬" : "🔔");
-                      showTransient(ic, t != null && t.length() > 0 ? t.toString() : app,
-                          x != null ? x.toString() : app, false, 4500);
-                  });
-              }
-
-              // ---------- display ----------
-              private void showTransient(String ic, String t, String s, boolean controls, long ms) {
-                  if (!enabled()) return;
-                  transientOn = true;
-                  icon.setText(ic);
-                  title.setText(t);
-                  sub.setText(s);
-                  sub.setVisibility(s == null || s.isEmpty() ? View.GONE : View.VISIBLE);
-                  right.setText("");
-                  int vis = controls ? View.VISIBLE : View.GONE;
-                  bPrev.setVisibility(vis); bPlay.setVisibility(vis); bNext.setVisibility(vis);
-                  bPlay.setText(musicPlaying ? "⏸" : "▶");
-                  col.setVisibility(View.VISIBLE);
-                  reveal();
-                  resize(ew, eh);
-                  expanded = true;
-                  h.removeCallbacks(endTransient);
-                  h.postDelayed(endTransient, ms);
-              }
-
-              private void refresh() {
-                  if (!enabled()) { hideNow(); return; }
-                  if (transientOn) return;
-                  bPrev.setVisibility(View.GONE); bPlay.setVisibility(View.GONE); bNext.setVisibility(View.GONE);
-                  if (musicPlaying) compact("🎵", "▮▮▮", Color.rgb(48, 209, 88));
-                  else if (torchOn) compact("🔦", "●", Color.rgb(255, 214, 10));
-                  else idle();
-              }
-
-              private void idle() {
-                  icon.setText("");
-                  right.setText("");
-                  col.setVisibility(View.GONE);
-                  reveal();
-                  resize(cw, ch);
-                  expanded = false;
-              }
-
-              private void compact(String ic, String r, int color) {
-                  icon.setText(ic);
-                  right.setText(r);
-                  right.setTextColor(color);
-                  col.setVisibility(View.GONE);
-                  reveal();
-                  resize(cw, ch);
-                  expanded = false;
-              }
-
-              private void reveal() {
-                  if (shown) return;
-                  shown = true;
-                  pill.animate().cancel();
-                  pill.setVisibility(View.VISIBLE);
-                  pill.setAlpha(0f);
-                  pill.setScaleX(0.5f);
-                  pill.setScaleY(0.5f);
-                  pill.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(320)
-                      .setInterpolator(new OvershootInterpolator(1.4f));
-              }
-
-              private void hide() {
-                  if (!shown) return;
-                  shown = false;
-                  expanded = false;
-                  pill.animate().cancel();
-                  pill.animate().alpha(0f).scaleX(0.5f).scaleY(0.5f).setDuration(220)
-                      .withEndAction(() -> { if (!shown) pill.setVisibility(View.GONE); });
-              }
-
-              private void hideNow() {
-                  h.removeCallbacks(endTransient);
-                  transientOn = false;
-                  shown = false;
-                  expanded = false;
-                  pill.animate().cancel();
-                  pill.setVisibility(View.GONE);
-              }
-
-              private void resize(int tw, int th) {
-                  final android.view.ViewGroup.LayoutParams lp = pill.getLayoutParams();
-                  final int w0 = lp.width, h0 = lp.height;
-                  if (sizeAnim != null) sizeAnim.cancel();
-                  sizeAnim = ValueAnimator.ofFloat(0f, 1f);
-                  sizeAnim.setDuration(420);
-                  sizeAnim.setInterpolator(new OvershootInterpolator(1.2f));
-                  sizeAnim.addUpdateListener(a -> {
-                      float f = (float) a.getAnimatedValue();
-                      lp.width = (int) (w0 + (tw - w0) * f);
-                      lp.height = (int) (h0 + (th - h0) * f);
-                      pill.setLayoutParams(lp);
-                  });
-                  sizeAnim.start();
-              }
-          }
-          EOF
+          cp DynamicIsland.java app/src/main/java/az/fars/launcher/DynamicIsland.java
           cat > app/src/main/java/az/fars/launcher/FarsNotifService.java <<'EOF'
           package az.fars.launcher;
 
@@ -1958,57 +1604,504 @@ jobs:
               }
           }
           EOF
-          cat > app/src/main/assets/inject.js <<'EOF'
-          (function () {
-            if (window.__farsInj) return;
-            window.__farsInj = true;
-            var FP = ["pulse", "ripple", "glow", "spin", "aurora", "static", "none"];
-            var FPL = { pulse: "Pulse", ripple: "Ripple", glow: "Glow", spin: "Spin", aurora: "Aurora", "static": "Sabit", none: "Gizli" };
-            var MD = ["dialog", "direct"];
-            var MDL = { dialog: "Pəncərə", direct: "Sensor" };
-            var AN = ["slide", "fade", "zoom", "none"];
-            var ANL = { slide: "Slide", fade: "Fade", zoom: "Zoom", none: "Yoxdur" };
+          cp inject.js app/src/main/assets/inject.js
+      - run: gradle assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FarsUI-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+(function () {
+  if (window.__farsInj) return;
+  window.__farsInj = true;
+  var FP = ["pulse", "ripple", "glow", "spin", "aurora", "static", "none"];
+  var FPL = { pulse: "Pulse", ripple: "Ripple", glow: "Glow", spin: "Spin", aurora: "Aurora", "static": "Sabit", none: "Gizli" };
+  var MD = ["dialog", "direct"];
+  var MDL = { dialog: "Pəncərə", direct: "Sensor" };
+  var AN = ["slide", "fade", "zoom", "none"];
+  var ANL = { slide: "Slide", fade: "Fade", zoom: "Zoom", none: "Yoxdur" };
 
-            function findText(t) {
-              var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
-              var n;
-              while ((n = w.nextNode())) {
-                if (n.nodeValue.trim() === t) return n;
-              }
-              return null;
+  function findText(t) {
+    var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+    var n;
+    while ((n = w.nextNode())) {
+      if (n.nodeValue.trim() === t) return n;
+    }
+    return null;
+  }
+
+  function rowOf(node) {
+    var el = node.parentElement;
+    var W = window.innerWidth;
+    while (el && el !== document.body) {
+      var r = el.getBoundingClientRect();
+      if (r.width > W * 0.8) return el;
+      el = el.parentElement;
+    }
+    return null;
+  }
+
+  function texts(c) {
+    var w = document.createTreeWalker(c, NodeFilter.SHOW_TEXT, null);
+    var arr = [];
+    var n;
+    while ((n = w.nextNode())) {
+      if (n.nodeValue.trim()) arr.push(n);
+    }
+    return arr;
+  }
+
+  function cyc(list, get, set) {
+    return function () {
+      var i = list.indexOf(get());
+      set(list[(i + 1) % list.length]);
+    };
+  }
+
+  function mk(base, label, getVal, onTap) {
+    var c = base.cloneNode(true);
+    c.removeAttribute("onclick");
+    c.removeAttribute("id");
+    c.querySelectorAll("[id]").forEach(function (e) { e.removeAttribute("id"); });
+    c.querySelectorAll("[onclick]").forEach(function (e) { e.removeAttribute("onclick"); });
+    c.setAttribute("data-fars", "1");
+    var arr = texts(c);
+    if (arr[0]) arr[0].nodeValue = label;
+    if (!arr[1]) {
+      var s = document.createElement("span");
+      s.textContent = getVal();
+      s.style.marginLeft = "auto";
+      c.appendChild(s);
+      arr[1] = s.firstChild;
+    } else {
+      arr[1].nodeValue = getVal();
+    }
+    for (var i = 2; i < arr.length; i++) arr[i].nodeValue = "";
+    c.addEventListener("click", function (ev) {
+      ev.stopPropagation();
+      ev.preventDefault();
+      onTap();
+      arr[1].nodeValue = getVal();
+    }, true);
+    return c;
+  }
+
+  var defs = [
+    ["Kilid ekranı", function () { return "Özəlləşdir ›"; }, function () { Android.openCustomize(); }],
+    ["Barmaq izi animasiyası", function () { return (FPL[Android.getFp()] || "") + " ›"; },
+      cyc(FP, function () { return Android.getFp(); }, function (v) { Android.setFp(v); })],
+    ["Barmaq izi rejimi", function () { return (MDL[Android.getFpMode()] || "") + " ›"; },
+      cyc(MD, function () { return Android.getFpMode(); }, function (v) { Android.setFpMode(v); })],
+    ["Açılış animasiyası", function () { return (ANL[Android.getAnim()] || "") + " ›"; },
+      cyc(AN, function () { return Android.getAnim(); }, function (v) { Android.setAnim(v); })],
+    ["Ətraflı ayarlar", function () { return "›"; }, function () { Android.openSettings(); }]
+  ];
+
+  function inject() {
+    if (!window.Android) return;
+    var a = findText("Telefon haqqında");
+    if (!a) return;
+    var base = rowOf(a);
+    if (!base || !base.parentElement) return;
+    if (base.parentElement.querySelector("[data-fars]")) return;
+    var anchor = base;
+    var t = findText("Temanı dəyiş");
+    if (t) {
+      var tr = rowOf(t);
+      if (tr && tr.parentElement === base.parentElement) anchor = tr;
+    }
+    var ref = anchor.nextSibling;
+    defs.forEach(function (d) {
+      base.parentElement.insertBefore(mk(base, d[0], d[1], d[2]), ref);
+    });
+  }
+
+  function fixVersion() {
+    var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+    var n;
+    while ((n = w.nextNode())) {
+      if (/Fars UI\s*1\.20/.test(n.nodeValue)) n.nodeValue = n.nodeValue.replace(/Fars UI(\s*)1\.20/g, "Fars UI$11.45");
+    }
+  }
+
+  window.__farsApply = function () {
+    if (!window.Android) return;
+    var on = Android.getAnimOn();
+    var sp = Android.getAnimSpeed() / 100;
+    var sc = Android.getIconScale() / 100;
+    var hide = Android.getHideNames();
+    var st = document.getElementById("fars-style");
+    if (!st) { st = document.createElement("style"); st.id = "fars-style"; document.head.appendChild(st); }
+    var css = "";
+    if (!on) css += "*,*::before,*::after{transition:none!important;animation:none!important;}";
+    if (sc !== 1) css += "[class*='icon' i]:not(svg):not(path){transform:scale(" + sc + ");transform-origin:center;}";
+    if (hide) css += "[class*='app-name' i],[class*='appname' i],.app-title{display:none!important;}";
+    st.textContent = css;
+    window.__farsSpeed = on ? sp : 1;
+    if (window.__farsSpeed === 1 && document.getAnimations) {
+      document.getAnimations().forEach(function (a) { a.playbackRate = 1; });
+    }
+  };
+
+  setInterval(function () {
+    if (!document.getAnimations || !window.__farsSpeed || window.__farsSpeed === 1) return;
+    var r = window.__farsSpeed;
+    document.getAnimations().forEach(function (a) { if (a.playbackRate !== r) a.playbackRate = r; });
+  }, 100);
+
+  setInterval(function () { fixVersion(); inject(); }, 600);
+  setTimeout(window.__farsApply, 300);
+})();
+package az.fars.launcher;
+
+import android.app.Notification;
+import android.animation.ValueAnimator;
+import android.content.BroadcastReceiver;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.hardware.camera2.CameraManager;
+import android.media.MediaMetadata;
+import android.media.session.MediaController;
+import android.media.session.MediaSessionManager;
+import android.media.session.PlaybackState;
+import android.os.BatteryManager;
+import android.os.Handler;
+import android.os.Looper;
+import android.service.notification.StatusBarNotification;
+import android.text.TextUtils;
+import android.view.Gravity;
+import android.view.View;
+import android.view.animation.OvershootInterpolator;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import java.util.ArrayList;
+import java.util.List;
+
+public class DynamicIsland {
+    private final Context ctx;
+    private final SharedPreferences sp;
+    private final Handler h = new Handler(Looper.getMainLooper());
+    private final LinearLayout pill;
+    private final TextView icon, title, sub, right, bPrev, bPlay, bNext;
+    private final LinearLayout col;
+    private final int cw, ch, ew, eh;
+    private boolean shown = false, expanded = false, transientOn = false;
+    private boolean torchOn = false, musicPlaying = false;
+    private String lastTrack = "", musicTitle = "", musicArtist = "";
+    private MediaController mc;
+    private final List<MediaController> ctrls = new ArrayList<>();
+    private final List<MediaController.Callback> cbs = new ArrayList<>();
+    private MediaSessionManager msm;
+    private ComponentName listener;
+    private ValueAnimator sizeAnim;
+    private Runnable endTransient = new Runnable() { @Override public void run() { transientOn = false; refresh(); } };
+
+    private int dp(int v) { return (int) (v * ctx.getResources().getDisplayMetrics().density); }
+
+    private TextView tv(String s, int size, int color, boolean bold) {
+        TextView t = new TextView(ctx);
+        t.setText(s);
+        t.setTextSize(size);
+        t.setTextColor(color);
+        if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setSingleLine(true);
+        t.setEllipsize(TextUtils.TruncateAt.END);
+        return t;
+    }
+
+    public DynamicIsland(Context c) {
+        ctx = c;
+        sp = c.getSharedPreferences("fars", Context.MODE_PRIVATE);
+        int sw = c.getResources().getDisplayMetrics().widthPixels;
+        cw = dp(126); ch = dp(36);
+        ew = Math.min(sw - dp(24), dp(360)); eh = dp(76);
+
+        pill = new LinearLayout(c);
+        pill.setOrientation(LinearLayout.HORIZONTAL);
+        pill.setGravity(Gravity.CENTER_VERTICAL);
+        pill.setPadding(dp(14), 0, dp(14), 0);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(Color.BLACK);
+        bg.setCornerRadius(dp(40));
+        pill.setBackground(bg);
+        pill.setElevation(dp(8));
+        pill.setVisibility(View.GONE);
+
+        icon = tv("", 20, Color.WHITE, false);
+        pill.addView(icon);
+
+        col = new LinearLayout(c);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(dp(12), 0, dp(8), 0);
+        title = tv("", 15, Color.WHITE, true);
+        sub = tv("", 13, Color.argb(180, 255, 255, 255), false);
+        col.addView(title);
+        col.addView(sub);
+        pill.addView(col, new LinearLayout.LayoutParams(0, -2, 1f));
+
+        right = tv("", 14, Color.WHITE, true);
+        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-2, -2);
+        rl.leftMargin = dp(8);
+        View spacer = new View(c);
+        pill.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
+        pill.addView(right, rl);
+
+        bPrev = tv("⏮", 20, Color.WHITE, false);
+        bPlay = tv("⏯", 20, Color.WHITE, false);
+        bNext = tv("⏭", 20, Color.WHITE, false);
+        for (TextView b : new TextView[]{bPrev, bPlay, bNext}) {
+            b.setPadding(dp(6), dp(6), dp(6), dp(6));
+            b.setVisibility(View.GONE);
+            pill.addView(b);
+        }
+        bPrev.setOnClickListener(v -> { if (mc != null) mc.getTransportControls().skipToPrevious(); });
+        bNext.setOnClickListener(v -> { if (mc != null) mc.getTransportControls().skipToNext(); });
+        bPlay.setOnClickListener(v -> {
+            if (mc == null) return;
+            if (musicPlaying) mc.getTransportControls().pause(); else mc.getTransportControls().play();
+        });
+        pill.setOnClickListener(v -> {
+            if (!expanded && (musicPlaying || !musicTitle.isEmpty())) showTransient("🎵", musicTitle, musicArtist, true, 5000);
+        });
+
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(cw, ch, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        int sb = 0;
+        int rid = c.getResources().getIdentifier("status_bar_height", "dimen", "android");
+        if (rid > 0) sb = c.getResources().getDimensionPixelSize(rid);
+        lp.topMargin = Math.max(dp(4), (sb - ch) / 2);
+        pill.setLayoutParams(lp);
+    }
+
+    public View getView() { return pill; }
+
+    private boolean enabled() { return !sp.getString("island", "on").equals("off"); }
+
+    public void onSettingChanged() { if (!enabled()) hideNow(); else refresh(); }
+
+    public void start() {
+        try {
+            CameraManager cm = (CameraManager) ctx.getSystemService(Context.CAMERA_SERVICE);
+            cm.registerTorchCallback(new CameraManager.TorchCallback() {
+                @Override public void onTorchModeChanged(String id, boolean on) {
+                    if (on == torchOn) return;
+                    torchOn = on;
+                    if (on) showTransient("🔦", "Fənər", "Açıqdır", false, 2200);
+                    else showTransient("🔦", "Fənər", "Söndürüldü", false, 1500);
+                }
+            }, h);
+        } catch (Exception e) { }
+        IntentFilter f = new IntentFilter(Intent.ACTION_POWER_CONNECTED);
+        ctx.registerReceiver(power, f);
+        listener = new ComponentName(ctx, FarsNotifService.class);
+        msm = (MediaSessionManager) ctx.getSystemService(Context.MEDIA_SESSION_SERVICE);
+        onListenerConnected();
+        refresh();
+    }
+
+    public void stop() {
+        try { ctx.unregisterReceiver(power); } catch (Exception e) { }
+        clearCtrls();
+        h.removeCallbacksAndMessages(null);
+    }
+
+    private final BroadcastReceiver power = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) {
+            Intent b = c.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            int lvl = -1;
+            if (b != null) {
+                int l = b.getIntExtra(BatteryManager.EXTRA_LEVEL, -1), s = b.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
+                if (l >= 0 && s > 0) lvl = l * 100 / s;
             }
+            showTransient("⚡", "Şarj olunur", lvl >= 0 ? lvl + "%" : "", false, 2500);
+        }
+    };
 
-            function rowOf(node) {
-              var el = node.parentElement;
-              var W = window.innerWidth;
-              while (el && el !== document.body) {
-                var r = el.getBoundingClientRect();
-                if (r.width > W * 0.8) return el;
-                el = el.parentElement;
-              }
-              return null;
+    // ---------- music ----------
+    public void onListenerConnected() {
+        h.post(() -> {
+            try {
+                msm.addOnActiveSessionsChangedListener(list -> bindSessions(list), listener, h);
+                bindSessions(msm.getActiveSessions(listener));
+            } catch (SecurityException e) { }
+        });
+    }
+
+    private void clearCtrls() {
+        for (int i = 0; i < ctrls.size(); i++) {
+            try { ctrls.get(i).unregisterCallback(cbs.get(i)); } catch (Exception e) { }
+        }
+        ctrls.clear();
+        cbs.clear();
+    }
+
+    private void bindSessions(List<MediaController> list) {
+        clearCtrls();
+        if (list != null) {
+            for (MediaController c : list) {
+                MediaController.Callback cb = new MediaController.Callback() {
+                    @Override public void onPlaybackStateChanged(PlaybackState s) { evalMusic(); }
+                    @Override public void onMetadataChanged(MediaMetadata m) { evalMusic(); }
+                };
+                c.registerCallback(cb, h);
+                ctrls.add(c);
+                cbs.add(cb);
             }
+        }
+        evalMusic();
+    }
 
-            function texts(c) {
-              var w = document.createTreeWalker(c, NodeFilter.SHOW_TEXT, null);
-              var arr = [];
-              var n;
-              while ((n = w.nextNode())) {
-                if (n.nodeValue.trim()) arr.push(n);
-              }
-              return arr;
+    private void evalMusic() {
+        MediaController pick = null;
+        for (MediaController c : ctrls) {
+            PlaybackState s = c.getPlaybackState();
+            if (s != null && s.getState() == PlaybackState.STATE_PLAYING) { pick = c; break; }
+        }
+        boolean was = musicPlaying;
+        musicPlaying = pick != null;
+        MediaController src = pick != null ? pick : (ctrls.isEmpty() ? null : ctrls.get(0));
+        mc = src;
+        if (src != null) {
+            MediaMetadata m = src.getMetadata();
+            if (m != null) {
+                CharSequence t = m.getText(MediaMetadata.METADATA_KEY_TITLE);
+                CharSequence a = m.getText(MediaMetadata.METADATA_KEY_ARTIST);
+                musicTitle = t != null ? t.toString() : "Mahnı";
+                musicArtist = a != null ? a.toString() : "";
             }
+        }
+        String key = musicTitle + "|" + musicArtist;
+        if (musicPlaying && (!was || !key.equals(lastTrack))) {
+            lastTrack = key;
+            showTransient("🎵", musicTitle, musicArtist, true, 3500);
+        } else {
+            if (!musicPlaying) lastTrack = "";
+            refresh();
+        }
+    }
 
-            function cyc(list, get, set) {
-              return function () {
-                var i = list.indexOf(get());
-                set(list[(i + 1) % list.length]);
-              };
-            }
+    // ---------- notifications ----------
+    public void onNotification(StatusBarNotification sbn) {
+        h.post(() -> {
+            if (!enabled()) return;
+            Notification n = sbn.getNotification();
+            if (n == null || sbn.getPackageName().equals(ctx.getPackageName())) return;
+            if ((n.flags & Notification.FLAG_GROUP_SUMMARY) != 0 || sbn.isOngoing()) return;
+            String cat = n.category;
+            if (Notification.CATEGORY_TRANSPORT.equals(cat) || Notification.CATEGORY_SERVICE.equals(cat)
+                || Notification.CATEGORY_PROGRESS.equals(cat) || Notification.CATEGORY_SYSTEM.equals(cat)) return;
+            CharSequence t = n.extras.getCharSequence(Notification.EXTRA_TITLE);
+            CharSequence x = n.extras.getCharSequence(Notification.EXTRA_TEXT);
+            String app = "";
+            try {
+                PackageManager pm = ctx.getPackageManager();
+                app = pm.getApplicationLabel(pm.getApplicationInfo(sbn.getPackageName(), 0)).toString();
+            } catch (Exception e) { }
+            String ic = Notification.CATEGORY_CALL.equals(cat) ? "📞"
+                : (Notification.CATEGORY_MESSAGE.equals(cat) ? "💬" : "🔔");
+            showTransient(ic, t != null && t.length() > 0 ? t.toString() : app,
+                x != null ? x.toString() : app, false, 4500);
+        });
+    }
 
-            function mk(base, label, getVal, onTap) {
-              var c = base.cloneNode(true);
-              c.removeAttribute("onclick");
-              c.removeAttribute("id");
-              c.querySelectorAll("[id]").forEach(function (e) { e.removeAttribute("id"); });
-              c.querySe
+    // ---------- display ----------
+    private void showTransient(String ic, String t, String s, boolean controls, long ms) {
+        if (!enabled()) return;
+        transientOn = true;
+        icon.setText(ic);
+        title.setText(t);
+        sub.setText(s);
+        sub.setVisibility(s == null || s.isEmpty() ? View.GONE : View.VISIBLE);
+        right.setText("");
+        int vis = controls ? View.VISIBLE : View.GONE;
+        bPrev.setVisibility(vis); bPlay.setVisibility(vis); bNext.setVisibility(vis);
+        bPlay.setText(musicPlaying ? "⏸" : "▶");
+        col.setVisibility(View.VISIBLE);
+        reveal();
+        resize(ew, eh);
+        expanded = true;
+        h.removeCallbacks(endTransient);
+        h.postDelayed(endTransient, ms);
+    }
+
+    private void refresh() {
+        if (!enabled()) { hideNow(); return; }
+        if (transientOn) return;
+        bPrev.setVisibility(View.GONE); bPlay.setVisibility(View.GONE); bNext.setVisibility(View.GONE);
+        if (musicPlaying) compact("🎵", "▮▮▮", Color.rgb(48, 209, 88));
+        else if (torchOn) compact("🔦", "●", Color.rgb(255, 214, 10));
+        else idle();
+    }
+
+    private void idle() {
+        icon.setText("");
+        right.setText("");
+        col.setVisibility(View.GONE);
+        reveal();
+        resize(cw, ch);
+        expanded = false;
+    }
+
+    private void compact(String ic, String r, int color) {
+        icon.setText(ic);
+        right.setText(r);
+        right.setTextColor(color);
+        col.setVisibility(View.GONE);
+        reveal();
+        resize(cw, ch);
+        expanded = false;
+    }
+
+    private void reveal() {
+        if (shown) return;
+        shown = true;
+        pill.animate().cancel();
+        pill.setVisibility(View.VISIBLE);
+        pill.setAlpha(0f);
+        pill.setScaleX(0.5f);
+        pill.setScaleY(0.5f);
+        pill.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(320)
+            .setInterpolator(new OvershootInterpolator(1.4f));
+    }
+
+    private void hide() {
+        if (!shown) return;
+        shown = false;
+        expanded = false;
+        pill.animate().cancel();
+        pill.animate().alpha(0f).scaleX(0.5f).scaleY(0.5f).setDuration(220)
+            .withEndAction(() -> { if (!shown) pill.setVisibility(View.GONE); });
+    }
+
+    private void hideNow() {
+        h.removeCallbacks(endTransient);
+        transientOn = false;
+        shown = false;
+        expanded = false;
+        pill.animate().cancel();
+        pill.setVisibility(View.GONE);
+    }
+
+    private void resize(int tw, int th) {
+        final android.view.ViewGroup.LayoutParams lp = pill.getLayoutParams();
+        final int w0 = lp.width, h0 = lp.height;
+        if (sizeAnim != null) sizeAnim.cancel();
+        sizeAnim = ValueAnimator.ofFloat(0f, 1f);
+        sizeAnim.setDuration(420);
+        sizeAnim.setInterpolator(new OvershootInterpolator(1.2f));
+        sizeAnim.addUpdateListener(a -> {
+            float f = (float) a.getAnimatedValue();
+            lp.width = (int) (w0 + (tw - w0) * f);
+            lp.height = (int) (h0 + (th - h0) * f);
+            pill.setLayoutParams(lp);
+        });
+        sizeAnim.start();
+    }
+}
