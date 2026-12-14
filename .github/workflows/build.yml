@@ -126,6 +126,11 @@ jobs:
               private TextView hint;
               private FpView fp;
               private DynamicIsland island;
+              private FrameLayout rootView, welcome;
+              private boolean welcomeShowing = false;
+              private int helloIdx = 0;
+              private final String[] HELLOS = {"Salam", "Hello", "Hola", "Bonjour", "مرحبا", "Привет", "你好", "こんにちは",
+                  "안녕하세요", "Merhaba", "Hallo", "Ciao", "Olá", "नमस्ते", "سلام", "Γειά σου", "שלום", "Hej", "Salut", "Sawubona"};
               private SharedPreferences sp;
               private boolean locked = false, prompting = false, customizing = false, previewOnly = false, listening = false;
               private FingerprintManager fm;
@@ -168,6 +173,82 @@ jobs:
               }
 
               // ---------- helpers ----------
+              @Override public void onWindowFocusChanged(boolean hasFocus) {
+                  super.onWindowFocusChanged(hasFocus);
+                  if (hasFocus) applyBars();
+              }
+
+              private void applyBars() {
+                  boolean hide = welcomeShowing || sp.getString("immersive", "off").equals("on");
+                  if (android.os.Build.VERSION.SDK_INT >= 30) {
+                      android.view.WindowInsetsController c = getWindow().getInsetsController();
+                      if (c == null) return;
+                      if (hide) {
+                          c.hide(android.view.WindowInsets.Type.systemBars());
+                          c.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                      } else {
+                          c.show(android.view.WindowInsets.Type.systemBars());
+                      }
+                  } else {
+                      int f = View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN;
+                      if (hide) f |= View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                          | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
+                      getWindow().getDecorView().setSystemUiVisibility(f);
+                  }
+              }
+
+              private void showWelcome() {
+                  if (welcome != null) return;
+                  welcomeShowing = true;
+                  applyBars();
+                  welcome = new FrameLayout(this);
+                  welcome.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                      new int[]{0xFF12072E, 0xFF5B1FD6, 0xFFD400FF}));
+                  welcome.setClickable(true);
+                  final TextView hello = new TextView(this);
+                  hello.setTextColor(Color.WHITE);
+                  hello.setTextSize(46);
+                  hello.setTypeface(Typeface.DEFAULT_BOLD);
+                  hello.setGravity(Gravity.CENTER);
+                  hello.setText(HELLOS[0]);
+                  helloIdx = 1;
+                  welcome.addView(hello, new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER));
+                  TextView start = txt("Başla", 17, Color.WHITE, true);
+                  start.setGravity(Gravity.CENTER);
+                  start.setBackground(rounded(0xFFD400FF, dp(28)));
+                  start.setOnClickListener(v -> closeWelcome());
+                  FrameLayout.LayoutParams sl = new FrameLayout.LayoutParams(-1, dp(54), Gravity.BOTTOM);
+                  sl.setMargins(dp(28), 0, dp(28), dp(48));
+                  welcome.addView(start, sl);
+                  int at = Math.max(0, rootView.getChildCount() - 1);
+                  rootView.addView(welcome, at, new FrameLayout.LayoutParams(-1, -1));
+                  final Runnable[] cyc = new Runnable[1];
+                  cyc[0] = new Runnable() {
+                      @Override public void run() {
+                          if (welcome == null) return;
+                          hello.animate().alpha(0f).setDuration(dur(300)).withEndAction(() -> {
+                              if (welcome == null) return;
+                              hello.setText(HELLOS[helloIdx++ % HELLOS.length]);
+                              hello.animate().alpha(1f).setDuration(dur(400));
+                          });
+                          hello.postDelayed(this, Math.max(1500, dur(1800)));
+                      }
+                  };
+                  hello.postDelayed(cyc[0], 1500);
+              }
+
+              private void closeWelcome() {
+                  if (welcome == null) return;
+                  sp.edit().putBoolean("welcomed", true).apply();
+                  final FrameLayout w = welcome;
+                  welcome = null;
+                  welcomeShowing = false;
+                  w.animate().alpha(0f).setDuration(dur(350)).withEndAction(() -> {
+                      rootView.removeView(w);
+                      applyBars();
+                  });
+              }
+
               private int speed() {
                   try { return Integer.parseInt(sp.getString("animSpeed", "100")); } catch (Exception e) { return 100; }
               }
@@ -282,7 +363,11 @@ jobs:
                   FarsNotifService.island = island;
                   island.start();
 
+                  rootView = root;
+                  if (!sp.getBoolean("welcomed", false)) showWelcome();
+
                   setContentView(root);
+                  applyBars();
                   web.loadUrl("file:///android_asset/index.html");
 
                   IntentFilter f = new IntentFilter();
@@ -674,6 +759,19 @@ jobs:
                   chipRow(box, "Kilid açılış animasiyası", "anim", "slide",
                       new String[]{"slide", "fade", "zoom", "none"},
                       new String[]{"Slide", "Fade", "Zoom", "Yoxdur"}, null);
+
+                  TextView sh = txt("Sistem", 16, Color.WHITE, true);
+                  sh.setPadding(0, dp(24), 0, 0);
+                  box.addView(sh);
+                  chipRow(box, "Telefonun status və naviqasiya paneli", "immersive", "off",
+                      new String[]{"off", "on"}, new String[]{"Göstər", "Gizlət"}, () -> applyBars());
+                  TextView wl = txt("👋  Qarşılama ekranını yenidən göstər", 15, Color.WHITE, false);
+                  wl.setPadding(dp(18), dp(14), dp(18), dp(14));
+                  wl.setBackground(rounded(Color.argb(60, 255, 255, 255), dp(18)));
+                  wl.setOnClickListener(v -> { settings.setVisibility(View.GONE); showWelcome(); });
+                  LinearLayout.LayoutParams wll = new LinearLayout.LayoutParams(-1, -2);
+                  wll.topMargin = dp(12);
+                  box.addView(wl, wll);
 
                   TextView ih = txt("Dynamic Island", 16, Color.WHITE, true);
                   ih.setPadding(0, dp(24), 0, 0);
