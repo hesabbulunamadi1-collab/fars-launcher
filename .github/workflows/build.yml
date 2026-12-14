@@ -305,7 +305,7 @@ jobs:
           lp.setMargins(0, 0, dp(8), 0); row.addView(chips[i], lp); } parent.addView(hs); }
           @Override protected void onCreate(Bundle b) { super.onCreate(b); setShowWhenLocked(true);
           setTurnScreenOn(true); getWindow().addFlags(WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD);
-          sp = getSharedPreferences("fars", MODE_PRIVATE);
+          sp = getSharedPreferences("fars", MODE_PRIVATE); getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0xFF070718));
           getWindow().addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
           getWindow().setStatusBarColor(Color.TRANSPARENT);
           if (android.os.Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
@@ -527,7 +527,7 @@ jobs:
           : k.equals("google") ? getPackageManager().getLaunchIntentForPackage("com.google.android.googlequicksearchbox")
           : Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_BROWSER);
           if (i == null) i = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.google.com"));
-          startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception e) { } }
+          startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), android.app.ActivityOptions.makeCustomAnimation(this, 0, 0).toBundle()); } catch (Exception e) { } }
           private void showApps() { PackageManager pm = getPackageManager();
           Intent q = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
           List<ResolveInfo> list = pm.queryIntentActivities(q, 0);
@@ -536,7 +536,7 @@ jobs:
           for (int i = 0; i < names.length; i++) names[i] = list.get(i).loadLabel(pm);
           new AlertDialog.Builder(this).setItems(names, (d, i) -> {
           Intent open = pm.getLaunchIntentForPackage(list.get(i).activityInfo.packageName);
-          if (open != null) startActivity(open); }).show(); } private void closeApps() {
+          if (open != null) startActivity(open, android.app.ActivityOptions.makeCustomAnimation(this, 0, 0).toBundle()); }).show(); } private void closeApps() {
           web.evaluateJavascript("document.querySelectorAll('.app').forEach(a=>a.close())", null); } }
           EOF
           cat > app/src/main/java/az/fars/launcher/FpView.java <<'EOF'
@@ -981,9 +981,9 @@ jobs:
           for (var n = 0; el && n < 5 && el !== document.body; n++, el = el.parentElement) {
           var tx = el.textContent || ""; if (tx.length > 24) continue;
           var t = tx.toLowerCase().replace(/[^a-zəıöüçşğ]/g, "");
-          for (var k in REAL) if (REAL[k].indexOf(t) >= 0) return k; } }
-          document.addEventListener("click", function (ev) { var k = window.Android && realKey(ev.target);
-          if (!k) return; ev.stopPropagation(); ev.preventDefault(); Android.openApp(k); }, true);
+          for (var k in REAL) if (REAL[k].indexOf(t) >= 0) { window.__rkEl = el; return k; } } }
+          function openAnim(el, k) { if (!Android.getAnimOn() || !el) { Android.openApp(k); return; } var r = el.getBoundingClientRect(), im = el.querySelector("img,svg"), d = document.createElement("div"); d.style.cssText = "position:fixed;z-index:2147483647;background:#161b5c;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:22px;transition:all .32s cubic-bezier(.2,.8,.2,1);left:" + r.left + "px;top:" + r.top + "px;width:" + r.width + "px;height:" + r.height + "px"; if (im) { var c = im.cloneNode(true); c.style.cssText = "width:64px;height:64px;pointer-events:none"; d.appendChild(c); } document.body.appendChild(d); d.offsetWidth; d.style.left = "0"; d.style.top = "0"; d.style.width = "100vw"; d.style.height = "100vh"; d.style.borderRadius = "0"; setTimeout(function () { Android.openApp(k); }, 330); setTimeout(function () { d.style.transition = "opacity .3s"; d.style.opacity = "0"; setTimeout(function () { d.remove(); }, 320); }, 1600); } document.addEventListener("click", function (ev) { var k = window.Android && realKey(ev.target);
+          if (!k) return; ev.stopPropagation(); ev.preventDefault(); if (window.__opening) return; window.__opening = 1; setTimeout(function () { window.__opening = 0; }, 1800); openAnim(window.__rkEl, k); }, true);
           var splashTicks = 0; function skipSplash() {
           if (window.__farsSplashDone || splashTicks++ > 150) return; var btn, label;
           document.querySelectorAll("*").forEach(function (e) { if (e.childElementCount) return;
