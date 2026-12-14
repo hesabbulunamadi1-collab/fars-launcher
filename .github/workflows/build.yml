@@ -127,7 +127,7 @@ jobs:
           @JavascriptInterface public void openSettings() { runOnUiThread(() -> openSettingsPanel()); }
           @JavascriptInterface public void openCustomize() { runOnUiThread(() -> showCustomizePreview()); }
           @JavascriptInterface public void openControlCenter() { runOnUiThread(() -> cc.open()); }
-          @JavascriptInterface public void openApp(String k) { runOnUiThread(() -> realApp(k)); } }
+          @JavascriptInterface public void openApp(String k, float x, float y, float w, float h) { runOnUiThread(() -> realApp(k, x, y, w, h)); } }
           @Override public void onWindowFocusChanged(boolean hasFocus) { super.onWindowFocusChanged(hasFocus);
           if (hasFocus) applyBars(); } private void applyBars() {
           boolean hide = welcomeShowing || sp.getString("immersive", "off").equals("on");
@@ -326,7 +326,7 @@ jobs:
           web.loadUrl("file:///android_asset/index.html"); IntentFilter f = new IntentFilter();
           f.addAction(Intent.ACTION_SCREEN_OFF); f.addAction(Intent.ACTION_SCREEN_ON);
           registerReceiver(screenRx, f); }
-          @Override protected void onResume() { super.onResume(); if (locked) tryAuth(); }
+          @Override protected void onResume() { super.onResume(); if (locked) tryAuth(); if (launchCover != null) { final View v = launchCover; launchCover = null; v.postDelayed(() -> v.animate().alpha(0f).setDuration(dur(300)).withEndAction(() -> rootView.removeView(v)).start(), 400); } }
           @Override protected void onDestroy() { super.onDestroy();
           try { unregisterReceiver(screenRx); } catch (Exception e) { } FarsNotifService.island = null;
           if (island != null) island.stop(); } @Override protected void onNewIntent(Intent i) {
@@ -521,13 +521,26 @@ jobs:
           close.setOnClickListener(v -> settings.setVisibility(View.GONE));
           LinearLayout.LayoutParams xl = new LinearLayout.LayoutParams(-1, dp(48)); xl.topMargin = dp(28);
           box.addView(close, xl); } private void openSettingsPanel() { cc.closeNow();
-          settings.setVisibility(View.VISIBLE); } private void realApp(String k) { try {
-          Intent i = k.equals("camera") ? new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE)
-          : k.equals("phone") ? new Intent(Intent.ACTION_DIAL)
-          : k.equals("google") ? getPackageManager().getLaunchIntentForPackage("com.google.android.googlequicksearchbox")
-          : Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_BROWSER);
-          if (i == null) i = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.google.com"));
-          startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), android.app.ActivityOptions.makeCustomAnimation(this, 0, 0).toBundle()); } catch (Exception e) { } }
+          settings.setVisibility(View.VISIBLE); } private FrameLayout launchCover;
+          private void realApp(String k, float x, float y, float w, float h) {
+           Intent i0 = k.equals("camera") ? new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE) : k.equals("phone") ? new Intent(Intent.ACTION_DIAL) : k.equals("google") ? getPackageManager().getLaunchIntentForPackage("com.google.android.googlequicksearchbox") : Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_BROWSER);
+           final Intent i = i0 != null ? i0 : new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.google.com"));
+           final Runnable go = () -> { try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), android.app.ActivityOptions.makeCustomAnimation(this, 0, 0).toBundle()); } catch (Exception e) { if (launchCover != null) { rootView.removeView(launchCover); launchCover = null; } } };
+           int W = rootView.getWidth(), H = rootView.getHeight();
+           if (!animOn() || launchCover != null || W == 0 || H == 0) { go.run(); return; }
+           float d = getResources().getDisplayMetrics().density;
+           final FrameLayout c = new FrameLayout(this);
+           c.setBackgroundColor(0xFF161B5C);
+           TextView em = new TextView(this);
+           em.setText(k.equals("camera") ? "📷" : k.equals("phone") ? "📞" : k.equals("google") ? "🔍" : "🌐");
+           em.setTextSize(56); em.setGravity(Gravity.CENTER);
+           c.addView(em, new FrameLayout.LayoutParams(-1, -1));
+           c.setPivotX((x + w / 2) * d); c.setPivotY((y + h / 2) * d);
+           c.setScaleX(Math.max(0.05f, w * d / W)); c.setScaleY(Math.max(0.05f, h * d / H)); c.setAlpha(0.7f);
+           rootView.addView(c, new FrameLayout.LayoutParams(-1, -1));
+           launchCover = c;
+           c.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(dur(300)).setInterpolator(new android.view.animation.DecelerateInterpolator()).withEndAction(go).start();
+          }
           private void showApps() { PackageManager pm = getPackageManager();
           Intent q = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
           List<ResolveInfo> list = pm.queryIntentActivities(q, 0);
@@ -982,7 +995,7 @@ jobs:
           var tx = el.textContent || ""; if (tx.length > 24) continue;
           var t = tx.toLowerCase().replace(/[^a-zəıöüçşğ]/g, "");
           for (var k in REAL) if (REAL[k].indexOf(t) >= 0) { window.__rkEl = el; return k; } } }
-          function openAnim(el, k) { if (!Android.getAnimOn() || !el) { Android.openApp(k); return; } var r = el.getBoundingClientRect(), im = el.querySelector("img,svg"), d = document.createElement("div"); d.style.cssText = "position:fixed;z-index:2147483647;background:#161b5c;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:22px;transition:all .32s cubic-bezier(.2,.8,.2,1);left:" + r.left + "px;top:" + r.top + "px;width:" + r.width + "px;height:" + r.height + "px"; if (im) { var c = im.cloneNode(true); c.style.cssText = "width:64px;height:64px;pointer-events:none"; d.appendChild(c); } document.body.appendChild(d); d.offsetWidth; d.style.left = "0"; d.style.top = "0"; d.style.width = "100vw"; d.style.height = "100vh"; d.style.borderRadius = "0"; setTimeout(function () { Android.openApp(k); }, 330); setTimeout(function () { d.style.transition = "opacity .3s"; d.style.opacity = "0"; setTimeout(function () { d.remove(); }, 320); }, 1600); } document.addEventListener("click", function (ev) { var k = window.Android && realKey(ev.target);
+          function openAnim(el, k) { var r = el ? el.getBoundingClientRect() : { left: window.innerWidth / 2 - 30, top: window.innerHeight / 2 - 30, width: 60, height: 60 }; Android.openApp(k, r.left, r.top, r.width, r.height); } document.addEventListener("click", function (ev) { var k = window.Android && realKey(ev.target);
           if (!k) return; ev.stopPropagation(); ev.preventDefault(); if (window.__opening) return; window.__opening = 1; setTimeout(function () { window.__opening = 0; }, 1800); openAnim(window.__rkEl, k); }, true);
           var splashTicks = 0; function skipSplash() {
           if (window.__farsSplashDone || splashTicks++ > 150) return; var btn, label;
