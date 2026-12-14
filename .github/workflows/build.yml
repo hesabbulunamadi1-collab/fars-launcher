@@ -166,6 +166,11 @@ jobs:
             @JavascriptInterface public void openSettings() { runOnUiThread(() -> openSettingsPanel()); }
             @JavascriptInterface public void openCustomize() { runOnUiThread(() -> showCustomizePreview()); }
             @JavascriptInterface public void openControlCenter() { runOnUiThread(() -> cc.open()); }
+            @JavascriptInterface public boolean openApp(String key) {
+             final String k = key;
+             runOnUiThread(() -> realApp(k));
+             return true;
+            }
            }
            @Override public void onWindowFocusChanged(boolean hasFocus) {
             super.onWindowFocusChanged(hasFocus);
@@ -971,6 +976,27 @@ jobs:
            private void openSettingsPanel() {
             cc.closeNow();
             settings.setVisibility(View.VISIBLE);
+           }
+           private void realApp(String k) {
+            try {
+             Intent i = null;
+             if (k.equals("camera")) {
+              i = new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE);
+             } else if (k.equals("phone")) {
+              i = new Intent(Intent.ACTION_DIAL);
+             } else if (k.equals("google")) {
+              i = getPackageManager().getLaunchIntentForPackage("com.google.android.googlequicksearchbox");
+              if (i == null) i = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.google.com"));
+             } else if (k.equals("browser")) {
+              try { i = Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_BROWSER); } catch (Exception e) { i = null; }
+              if (i == null) i = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.google.com"));
+             }
+             if (i == null) return;
+             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+             startActivity(i);
+            } catch (Exception e) {
+             android.widget.Toast.makeText(this, "Tətbiq açılmadı", android.widget.Toast.LENGTH_SHORT).show();
+            }
            }
            private void showApps() {
             PackageManager pm = getPackageManager();
@@ -1974,31 +2000,8 @@ jobs:
            var r = window.__farsSpeed;
            document.getAnimations().forEach(function (a) { if (a.playbackRate !== r) a.playbackRate = r; });
            }, 100);
-           var splashTicks = 0;
-           function skipSplash() {
-           if (window.__farsSplashDone || splashTicks++ > 150) return;
-           var all = document.querySelectorAll("*");
-           var btn = null, label = null, i, e, t;
-           for (i = 0; i < all.length; i++) {
-            e = all[i];
-            if (e.childElementCount !== 0) continue;
-            t = (e.textContent || "").trim();
-            if (t === "Başla" && !btn) btn = e;
-            else if (t === "Fars UI" && !label) label = e;
-           }
-           if (!btn) return;
-           if (label) label.style.display = "none";
-           window.__farsSplashDone = true;
-           btn.click();
-           }
-           setInterval(skipSplash, 200);
-           setInterval(function () { fixVersion(); inject(); }, 600);
-           setTimeout(window.__farsApply, 300);
-          })();
-          EOF
-      - run: gradle assembleDebug --no-daemon
-      - uses: actions/upload-artifact@v4
-        with:
-          name: FarsUI-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
+           var REAL = {
+           camera: ["kamera", "camera", "kamerа"],
+           phone: ["telefon", "zəng", "zeng", "phone", "call", "calls", "dialer"],
+           google: ["google"],
+           browser: ["brauzer", "browser", "
