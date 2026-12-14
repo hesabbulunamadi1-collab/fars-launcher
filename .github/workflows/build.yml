@@ -79,87 +79,47 @@ jobs:
           </manifest>
           EOF
           cat > app/src/main/java/az/fars/launcher/MainActivity.java <<'EOF'
-          package az.fars.launcher;
-          import android.app.Activity;
-          import android.app.AlertDialog;
-          import android.content.BroadcastReceiver;
-          import android.content.Context;
-          import android.content.Intent;
-          import android.content.IntentFilter;
-          import android.content.SharedPreferences;
-          import android.content.pm.PackageManager;
-          import android.content.pm.ResolveInfo;
-          import android.graphics.Bitmap;
-          import android.graphics.BitmapFactory;
-          import android.graphics.Color;
-          import android.graphics.Typeface;
-          import android.graphics.drawable.GradientDrawable;
+          package az.fars.launcher; import android.app.Activity; import android.app.AlertDialog;
+          import android.content.BroadcastReceiver; import android.content.Context;
+          import android.content.Intent; import android.content.IntentFilter;
+          import android.content.SharedPreferences; import android.content.pm.PackageManager;
+          import android.content.pm.ResolveInfo; import android.graphics.Bitmap;
+          import android.graphics.BitmapFactory; import android.graphics.Color;
+          import android.graphics.Typeface; import android.graphics.drawable.GradientDrawable;
           import android.hardware.biometrics.BiometricPrompt;
-          import android.hardware.fingerprint.FingerprintManager;
-          import android.os.Bundle;
-          import android.os.CancellationSignal;
-          import android.view.Gravity;
-          import android.view.MotionEvent;
-          import android.view.View;
-          import android.view.ViewPropertyAnimator;
-          import android.view.WindowManager;
-          import android.webkit.JavascriptInterface;
-          import android.webkit.WebView;
-          import android.webkit.WebViewClient;
-          import android.widget.FrameLayout;
-          import android.widget.HorizontalScrollView;
-          import android.widget.ImageView;
-          import android.widget.LinearLayout;
-          import android.widget.ScrollView;
-          import android.widget.SeekBar;
-          import android.widget.TextClock;
-          import android.widget.TextView;
-          import java.util.List;
-          public class MainActivity extends Activity {
-          private WebView web;
-          private FrameLayout lock, settings;
-          private LinearLayout sheet;
-          private ControlCenter cc;
-          private BigClock clock;
-          private TextClock dateTv;
-          private TextView hint;
-          private FpView fp;
-          private DynamicIsland island;
-          private FrameLayout rootView, welcome;
-          private boolean welcomeShowing = false;
+          import android.hardware.fingerprint.FingerprintManager; import android.os.Bundle;
+          import android.os.CancellationSignal; import android.view.Gravity; import android.view.MotionEvent;
+          import android.view.View; import android.view.ViewPropertyAnimator; import android.view.WindowManager;
+          import android.webkit.JavascriptInterface; import android.webkit.WebView;
+          import android.webkit.WebViewClient; import android.widget.FrameLayout;
+          import android.widget.HorizontalScrollView; import android.widget.ImageView;
+          import android.widget.LinearLayout; import android.widget.ScrollView; import android.widget.SeekBar;
+          import android.widget.TextClock; import android.widget.TextView; import java.util.List;
+          public class MainActivity extends Activity { private WebView web; private FrameLayout lock, settings;
+          private LinearLayout sheet; private ControlCenter cc; private BigClock clock;
+          private TextClock dateTv; private TextView hint; private FpView fp; private DynamicIsland island;
+          private FrameLayout rootView, welcome; private boolean welcomeShowing = false;
           private int helloIdx = 0;
           private final String[] HELLOS = {"Salam", "Hello", "Hola", "Bonjour", "مرحبا", "Привет", "你好", "こんにちは",
           "안녕하세요", "Merhaba", "Hallo", "Ciao", "Olá", "नमस्ते", "سلام", "Γειά σου", "שלום", "Hej", "Salut", "Sawubona"};
           private SharedPreferences sp;
           private boolean locked = false, prompting = false, customizing = false, previewOnly = false, listening = false;
-          private FingerprintManager fm;
-          private CancellationSignal fpCancel;
-          private float ty0 = -1f;
+          private FingerprintManager fm; private CancellationSignal fpCancel; private float ty0 = -1f;
           private final BroadcastReceiver screenRx = new BroadcastReceiver() {
-          @Override public void onReceive(Context c, Intent i) {
-          String a = i.getAction();
+          @Override public void onReceive(Context c, Intent i) { String a = i.getAction();
           if (Intent.ACTION_SCREEN_OFF.equals(a)) { stopListening(); showLock(); }
-          else if (Intent.ACTION_SCREEN_ON.equals(a) && locked) tryAuth();
-          }
-          };
-          public class Bridge {
+          else if (Intent.ACTION_SCREEN_ON.equals(a) && locked) tryAuth(); } }; public class Bridge {
           @JavascriptInterface public String getAnim() { return sp.getString("anim", "slide"); }
           @JavascriptInterface public void setAnim(String a) { sp.edit().putString("anim", a).apply(); }
           @JavascriptInterface public String getFp() { return sp.getString("fp", "pulse"); }
-          @JavascriptInterface public void setFp(String a) {
-          sp.edit().putString("fp", a).apply();
-          runOnUiThread(() -> refreshFp());
-          }
+          @JavascriptInterface public void setFp(String a) { sp.edit().putString("fp", a).apply();
+          runOnUiThread(() -> refreshFp()); }
           @JavascriptInterface public String getFpMode() { return sp.getString("fpMode", "dialog"); }
-          @JavascriptInterface public void setFpMode(String a) {
-          sp.edit().putString("fpMode", a).apply();
-          runOnUiThread(() -> stopListening());
-          }
+          @JavascriptInterface public void setFpMode(String a) { sp.edit().putString("fpMode", a).apply();
+          runOnUiThread(() -> stopListening()); }
           @JavascriptInterface public int getFpPos() { return sp.getInt("fpb", 100); }
-          @JavascriptInterface public void setFpPos(int px) {
-          sp.edit().putInt("fpb", px).apply();
-          runOnUiThread(() -> refreshFp());
-          }
+          @JavascriptInterface public void setFpPos(int px) { sp.edit().putInt("fpb", px).apply();
+          runOnUiThread(() -> refreshFp()); }
           @JavascriptInterface public boolean getAnimOn() { return !sp.getString("animOn", "on").equals("off"); }
           @JavascriptInterface public int getAnimSpeed() { return speed(); }
           @JavascriptInterface public int getIconScale() { return iconScale(); }
@@ -167,39 +127,24 @@ jobs:
           @JavascriptInterface public void openSettings() { runOnUiThread(() -> openSettingsPanel()); }
           @JavascriptInterface public void openCustomize() { runOnUiThread(() -> showCustomizePreview()); }
           @JavascriptInterface public void openControlCenter() { runOnUiThread(() -> cc.open()); }
-          @JavascriptInterface public void openApp(String k) { runOnUiThread(() -> realApp(k)); }
-          }
-          @Override public void onWindowFocusChanged(boolean hasFocus) {
-          super.onWindowFocusChanged(hasFocus);
-          if (hasFocus) applyBars();
-          }
-          private void applyBars() {
+          @JavascriptInterface public void openApp(String k) { runOnUiThread(() -> realApp(k)); } }
+          @Override public void onWindowFocusChanged(boolean hasFocus) { super.onWindowFocusChanged(hasFocus);
+          if (hasFocus) applyBars(); } private void applyBars() {
           boolean hide = welcomeShowing || sp.getString("immersive", "off").equals("on");
           if (android.os.Build.VERSION.SDK_INT >= 30) {
-          android.view.WindowInsetsController c = getWindow().getInsetsController();
-          if (c == null) return;
-          if (hide) {
-          c.hide(android.view.WindowInsets.Type.systemBars());
+          android.view.WindowInsetsController c = getWindow().getInsetsController(); if (c == null) return;
+          if (hide) { c.hide(android.view.WindowInsets.Type.systemBars());
           c.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-          } else {
-          c.show(android.view.WindowInsets.Type.systemBars());
-          }
-          } else {
+          } else { c.show(android.view.WindowInsets.Type.systemBars()); } } else {
           int f = View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN;
           if (hide) f |= View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
           | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
-          getWindow().getDecorView().setSystemUiVisibility(f);
-          }
-          }
-          private int wStep = 0;
-          private boolean tosOk = false, privOk = false;
-          private TextView hello;
-          private LinearLayout wBody, wFoot;
-          private final int MAG = 0xFFD400FF;
+          getWindow().getDecorView().setSystemUiVisibility(f); } } private int wStep = 0;
+          private boolean tosOk = false, privOk = false; private TextView hello;
+          private LinearLayout wBody, wFoot; private final int MAG = 0xFFD400FF;
           private TextView langBtn; private int helloGen = 0;
           private final String[] LANG_CODES = {"az", "en", "ru", "tr"}, LANG_NAMES = {"Azərbaycanca", "English", "Русский", "Türkçe"};
-          private static final java.util.HashMap<String, String[]> TR = new java.util.HashMap<>();
-          static {
+          private static final java.util.HashMap<String, String[]> TR = new java.util.HashMap<>(); static {
           for (String r : new String[]{
           "Başla|Start|Начать|Başla", "Geri|Back|Назад|Geri", "Sonrakı|Next|Далее|İleri",
           "Bitir|Finish|Готово|Bitir", "Fars UI ilə tanış ol|Get to know Fars UI|Знакомство с Fars UI|Fars UI ile tanış", "Şərtlər və qaydalar|Terms and conditions|Условия и правила|Şartlar ve koşullar",
@@ -211,749 +156,379 @@ jobs:
           "Kilid açılış animasiyası|Unlock animation|Анимация разблокировки|Kilit açma animasyonu", "Yoxdur|None|Нет|Yok", "Barmaq izi rejimi|Fingerprint mode|Режим отпечатка|Parmak izi modu",
           "Pəncərə ilə|With dialog|С окном|Pencere ile", "Birbaşa sensor|Direct sensor|Прямой датчик|Doğrudan sensör", "Animasiyalar|Animations|Анимации|Animasyonlar",
           "🔔  Bildiriş icazəsi ver|🔔  Allow notifications|🔔  Разрешить уведомления|🔔  Bildirim izni ver"
-          }) { String[] q = r.split("\\|"); TR.put(q[0], new String[]{q[1], q[2], q[3]}); }
-          }
-          private String lang() { return sp.getString("lang", "az"); }
-          private String tr(String az) {
-          String l = lang();
-          if (l.equals("az")) return az;
-          String[] r = TR.get(az);
-          return r == null ? az : l.equals("en") ? r[0] : l.equals("ru") ? r[1] : r[2];
-          }
-          private void updateLangBtn() {
-          if (langBtn == null) return;
-          String n = LANG_NAMES[0];
+          }) { String[] q = r.split("\\|"); TR.put(q[0], new String[]{q[1], q[2], q[3]}); } }
+          private String lang() { return sp.getString("lang", "az"); } private String tr(String az) {
+          String l = lang(); if (l.equals("az")) return az; String[] r = TR.get(az);
+          return r == null ? az : l.equals("en") ? r[0] : l.equals("ru") ? r[1] : r[2]; }
+          private void updateLangBtn() { if (langBtn == null) return; String n = LANG_NAMES[0];
           for (int i = 0; i < LANG_CODES.length; i++) if (LANG_CODES[i].equals(lang())) n = LANG_NAMES[i];
-          langBtn.setText("🌐  " + n + "  ▾"); langBtn.setVisibility(wStep == 0 ? View.VISIBLE : View.GONE);
-          }
+          langBtn.setText("🌐  " + n + "  ▾"); langBtn.setVisibility(wStep == 0 ? View.VISIBLE : View.GONE); }
           private void pickLang() {
           new AlertDialog.Builder(this).setItems(LANG_NAMES, (d, i) -> { sp.edit().putString("lang", LANG_CODES[i]).apply(); drawStep(); }).show();
-          }
-          private void showWelcome() {
-          if (welcome != null) return;
-          welcomeShowing = true;
-          wStep = 0;
-          tosOk = false;
-          privOk = false;
-          applyBars();
-          welcome = new FrameLayout(this);
-          GradientDrawable bgd = new GradientDrawable();
-          bgd.setGradientType(GradientDrawable.RADIAL_GRADIENT);
-          bgd.setGradientCenter(0.5f, 0.42f);
-          bgd.setGradientRadius(dp(460));
-          bgd.setColors(new int[]{0xFF5A1FD0, 0xFF12072E, 0xFF07050F});
-          welcome.setBackground(bgd);
-          welcome.setClickable(true);
-          ScrollView sv = new ScrollView(this);
-          sv.setFillViewport(true);
-          wBody = new LinearLayout(this);
-          wBody.setOrientation(LinearLayout.VERTICAL);
+          } private void showWelcome() { if (welcome != null) return; welcomeShowing = true; wStep = 0;
+          tosOk = false; privOk = false; applyBars(); welcome = new FrameLayout(this);
+          GradientDrawable bgd = new GradientDrawable(); bgd.setGradientType(GradientDrawable.RADIAL_GRADIENT);
+          bgd.setGradientCenter(0.5f, 0.42f); bgd.setGradientRadius(dp(460));
+          bgd.setColors(new int[]{0xFF5A1FD0, 0xFF12072E, 0xFF07050F}); welcome.setBackground(bgd);
+          welcome.setClickable(true); ScrollView sv = new ScrollView(this); sv.setFillViewport(true);
+          wBody = new LinearLayout(this); wBody.setOrientation(LinearLayout.VERTICAL);
           wBody.setPadding(dp(24), dp(72), dp(24), dp(130));
           sv.addView(wBody, new FrameLayout.LayoutParams(-1, -1));
-          welcome.addView(sv, new FrameLayout.LayoutParams(-1, -1));
-          wFoot = new LinearLayout(this);
+          welcome.addView(sv, new FrameLayout.LayoutParams(-1, -1)); wFoot = new LinearLayout(this);
           wFoot.setOrientation(LinearLayout.HORIZONTAL);
           FrameLayout.LayoutParams fl = new FrameLayout.LayoutParams(-1, dp(52), Gravity.BOTTOM);
-          fl.setMargins(dp(24), 0, dp(24), dp(56));
-          welcome.addView(wFoot, fl);
+          fl.setMargins(dp(24), 0, dp(24), dp(56)); welcome.addView(wFoot, fl);
           langBtn = txt("", 15, Color.WHITE, true);
           langBtn.setGravity(Gravity.CENTER); langBtn.setPadding(dp(22), dp(11), dp(22), dp(11));
           langBtn.setBackground(rounded(Color.argb(55, 255, 255, 255), dp(24))); langBtn.setOnClickListener(x -> pickLang());
           FrameLayout.LayoutParams ll = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
           ll.topMargin = (int) (getResources().getDisplayMetrics().heightPixels * 0.27f); welcome.addView(langBtn, ll);
           rootView.addView(welcome, Math.max(0, rootView.getChildCount() - 1), new FrameLayout.LayoutParams(-1, -1));
-          drawStep();
-          }
+          drawStep(); }
           private TextView wBtn(String label, boolean primary, boolean enabled, View.OnClickListener c) {
-          TextView b = txt(tr(label), 16, Color.WHITE, true);
-          b.setGravity(Gravity.CENTER);
-          b.setBackground(rounded(primary ? MAG : 0xFF2A2433, dp(26)));
-          b.setAlpha(enabled ? 1f : 0.4f);
-          if (enabled) b.setOnClickListener(c);
-          return b;
-          }
-          private void wFootAdd(TextView b) {
+          TextView b = txt(tr(label), 16, Color.WHITE, true); b.setGravity(Gravity.CENTER);
+          b.setBackground(rounded(primary ? MAG : 0xFF2A2433, dp(26))); b.setAlpha(enabled ? 1f : 0.4f);
+          if (enabled) b.setOnClickListener(c); return b; } private void wFootAdd(TextView b) {
           LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1f);
-          lp.setMargins(dp(4), 0, dp(4), 0);
-          wFoot.addView(b, lp);
-          }
+          lp.setMargins(dp(4), 0, dp(4), 0); wFoot.addView(b, lp); }
           private void wSwitch(LinearLayout p, String label, boolean init, java.util.function.Consumer<Boolean> cb) {
-          LinearLayout r = new LinearLayout(this);
-          r.setOrientation(LinearLayout.HORIZONTAL);
-          r.setGravity(Gravity.CENTER_VERTICAL);
-          r.setPadding(dp(16), dp(14), dp(16), dp(14));
+          LinearLayout r = new LinearLayout(this); r.setOrientation(LinearLayout.HORIZONTAL);
+          r.setGravity(Gravity.CENTER_VERTICAL); r.setPadding(dp(16), dp(14), dp(16), dp(14));
           r.setBackground(rounded(Color.argb(40, 255, 255, 255), dp(18)));
           r.addView(txt(tr(label), 14, Color.WHITE, false), new LinearLayout.LayoutParams(0, -2, 1f));
           final TextView st = txt(init ? tr("Açıq") : tr("Bağlı"), 13, init ? MAG : Color.argb(150, 255, 255, 255), true);
-          final boolean[] v = {init};
-          r.setOnClickListener(x -> {
-          v[0] = !v[0];
+          final boolean[] v = {init}; r.setOnClickListener(x -> { v[0] = !v[0];
           st.setText(v[0] ? tr("Açıq") : tr("Bağlı"));
-          st.setTextColor(v[0] ? MAG : Color.argb(150, 255, 255, 255));
-          cb.accept(v[0]);
-          });
-          r.addView(st);
-          LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-          lp.topMargin = dp(10);
-          p.addView(r, lp);
-          }
-          private void wPref(LinearLayout p, String label, String key, String def) {
+          st.setTextColor(v[0] ? MAG : Color.argb(150, 255, 255, 255)); cb.accept(v[0]); }); r.addView(st);
+          LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.topMargin = dp(10);
+          p.addView(r, lp); } private void wPref(LinearLayout p, String label, String key, String def) {
           wSwitch(p, label, !sp.getString(key, def).equals("off"), v -> {
-          sp.edit().putString(key, v ? "on" : "off").apply();
-          applyWebStyle();
-          if (island != null) island.onSettingChanged();
-          });
-          }
+          sp.edit().putString(key, v ? "on" : "off").apply(); applyWebStyle();
+          if (island != null) island.onSettingChanged(); }); }
           private void wChips(LinearLayout p, String label, String key, String[] vals, String[] labels, String def) {
           TextView l = txt(tr(label), 13, Color.argb(170, 255, 255, 255), false);
-          l.setPadding(0, dp(18), 0, dp(6));
-          p.addView(l);
-          final LinearLayout row = new LinearLayout(this);
+          l.setPadding(0, dp(18), 0, dp(6)); p.addView(l); final LinearLayout row = new LinearLayout(this);
           row.setOrientation(LinearLayout.HORIZONTAL);
           final java.util.ArrayList<TextView> cs = new java.util.ArrayList<>();
-          for (int i = 0; i < vals.length; i++) {
-          final String val = vals[i];
-          TextView c = txt(tr(labels[i]), 13, Color.WHITE, false);
-          c.setPadding(dp(14), dp(9), dp(14), dp(9));
-          c.setTag(val);
-          cs.add(c);
-          c.setOnClickListener(x -> {
-          sp.edit().putString(key, val).apply();
-          for (TextView t : cs) t.setBackground(rounded(t.getTag().equals(val) ? MAG : 0xFF2A2433, dp(18)));
-          });
-          LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-          lp.rightMargin = dp(8);
-          row.addView(c, lp);
-          }
-          String cur = sp.getString(key, def);
+          for (int i = 0; i < vals.length; i++) { final String val = vals[i];
+          TextView c = txt(tr(labels[i]), 13, Color.WHITE, false); c.setPadding(dp(14), dp(9), dp(14), dp(9));
+          c.setTag(val); cs.add(c); c.setOnClickListener(x -> { sp.edit().putString(key, val).apply();
+          for (TextView t : cs) t.setBackground(rounded(t.getTag().equals(val) ? MAG : 0xFF2A2433, dp(18))); });
+          LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2); lp.rightMargin = dp(8);
+          row.addView(c, lp); } String cur = sp.getString(key, def);
           for (TextView t : cs) t.setBackground(rounded(t.getTag().equals(cur) ? MAG : 0xFF2A2433, dp(18)));
-          HorizontalScrollView hs = new HorizontalScrollView(this);
-          hs.setHorizontalScrollBarEnabled(false);
-          hs.addView(row);
-          p.addView(hs);
-          }
-          private void drawStep() {
-          wBody.removeAllViews();
-          wFoot.removeAllViews();
-          updateLangBtn();
+          HorizontalScrollView hs = new HorizontalScrollView(this); hs.setHorizontalScrollBarEnabled(false);
+          hs.addView(row); p.addView(hs); } private void drawStep() { wBody.removeAllViews();
+          wFoot.removeAllViews(); updateLangBtn();
           wBody.setGravity(wStep == 0 || wStep == 5 ? Gravity.CENTER : Gravity.TOP);
           String[] T = {"", "Şərtlər və qaydalar", "İnternet bağlantısı", "Kilid ekranı", "Görünüş və effektlər", "Hər şey hazırlanır…"};
           String[] D = {"Fars UI ilə tanış ol", "Davam etmək üçün qaydaları qəbul et.",
           "Yeniləmələr və xidmətlər üçün şəbəkə seç. İstəsən keçə bilərsən.",
           "Kilid ekranının davranışını seç.", "Sonra ayarlardan dəyişə bilərsən.", "Bir az gözlə."};
-          if (wStep == 0) {
-          hello = new TextView(this);
-          hello.setTextColor(Color.WHITE);
-          hello.setTextSize(40);
-          hello.setTypeface(Typeface.DEFAULT_BOLD);
-          hello.setGravity(Gravity.CENTER);
-          hello.setText(HELLOS[0]);
-          helloIdx = 1;
-          wBody.addView(hello, new LinearLayout.LayoutParams(-1, -2));
-          final int hg = ++helloGen;
-          hello.postDelayed(() -> helloCycle(hg), 1500);
-          } else {
+          if (wStep == 0) { hello = new TextView(this); hello.setTextColor(Color.WHITE); hello.setTextSize(40);
+          hello.setTypeface(Typeface.DEFAULT_BOLD); hello.setGravity(Gravity.CENTER); hello.setText(HELLOS[0]);
+          helloIdx = 1; wBody.addView(hello, new LinearLayout.LayoutParams(-1, -2)); final int hg = ++helloGen;
+          hello.postDelayed(() -> helloCycle(hg), 1500); } else {
           TextView t = txt(tr(T[wStep]), 26, Color.WHITE, true);
-          t.setGravity(wStep == 5 ? Gravity.CENTER : Gravity.START);
-          wBody.addView(t);
-          }
+          t.setGravity(wStep == 5 ? Gravity.CENTER : Gravity.START); wBody.addView(t); }
           TextView d = txt(tr(D[wStep]), 14, Color.argb(165, 255, 255, 255), false);
-          d.setGravity(wStep == 0 || wStep == 5 ? Gravity.CENTER : Gravity.START);
-          d.setSingleLine(false);
-          d.setPadding(0, dp(10), 0, dp(6));
-          wBody.addView(d);
-          if (wStep == 1) {
+          d.setGravity(wStep == 0 || wStep == 5 ? Gravity.CENTER : Gravity.START); d.setSingleLine(false);
+          d.setPadding(0, dp(10), 0, dp(6)); wBody.addView(d); if (wStep == 1) {
           wSwitch(wBody, "Hamısını qəbul et", tosOk && privOk, v -> { tosOk = v; privOk = v; drawStep(); });
           wSwitch(wBody, "Fars UI xidmət şərtləri (məcburi)", tosOk, v -> { tosOk = v; drawStep(); });
           wSwitch(wBody, "Məxfilik siyasəti (məcburi)", privOk, v -> { privOk = v; drawStep(); });
-          } else if (wStep == 2) {
-          TextView w = wBtn("📶  Wi‑Fi şəbəkəsi seç", false, true,
+          } else if (wStep == 2) { TextView w = wBtn("📶  Wi‑Fi şəbəkəsi seç", false, true,
           x -> startActivity(new Intent(android.provider.Settings.ACTION_WIFI_SETTINGS)));
-          LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(-1, dp(52));
-          wl.topMargin = dp(16);
-          wBody.addView(w, wl);
-          } else if (wStep == 3) {
-          wChips(wBody, "Kilid açılış animasiyası", "anim",
+          LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(-1, dp(52)); wl.topMargin = dp(16);
+          wBody.addView(w, wl); } else if (wStep == 3) { wChips(wBody, "Kilid açılış animasiyası", "anim",
           new String[]{"slide", "fade", "zoom", "none"}, new String[]{"Slide", "Fade", "Zoom", "Yoxdur"}, "slide");
           wChips(wBody, "Barmaq izi rejimi", "fpMode",
           new String[]{"dialog", "direct"}, new String[]{"Pəncərə ilə", "Birbaşa sensor"}, "dialog");
-          } else if (wStep == 4) {
-          wPref(wBody, "Animasiyalar", "animOn", "on");
+          } else if (wStep == 4) { wPref(wBody, "Animasiyalar", "animOn", "on");
           wPref(wBody, "Dynamic Island", "island", "on");
           TextView n = wBtn("🔔  Bildiriş icazəsi ver", false, true,
           x -> startActivity(new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
-          LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(-1, dp(52));
-          nl.topMargin = dp(14);
-          wBody.addView(n, nl);
-          } else if (wStep == 5) {
+          LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(-1, dp(52)); nl.topMargin = dp(14);
+          wBody.addView(n, nl); } else if (wStep == 5) {
           android.widget.ProgressBar pb = new android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-          pb.setMax(100);
-          pb.setProgressTintList(android.content.res.ColorStateList.valueOf(MAG));
-          LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-1, dp(8));
-          pl.topMargin = dp(24);
+          pb.setMax(100); pb.setProgressTintList(android.content.res.ColorStateList.valueOf(MAG));
+          LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-1, dp(8)); pl.topMargin = dp(24);
           wBody.addView(pb, pl);
           android.animation.ObjectAnimator.ofInt(pb, "progress", 0, 100).setDuration(Math.max(600, dur(2200))).start();
-          pb.postDelayed(this::closeWelcome, Math.max(800, dur(2400)));
-          }
-          if (wStep == 0) {
+          pb.postDelayed(this::closeWelcome, Math.max(800, dur(2400))); } if (wStep == 0) {
           wFootAdd(wBtn("Başla", true, true, x -> { wStep = 1; drawStep(); }));
           } else if (wStep >= 1 && wStep <= 4) {
           wFootAdd(wBtn("Geri", false, true, x -> { wStep--; drawStep(); }));
           boolean ok = wStep != 1 || (tosOk && privOk);
-          wFootAdd(wBtn(wStep == 4 ? "Bitir" : "Sonrakı", true, ok, x -> { wStep++; drawStep(); }));
-          }
-          }
+          wFootAdd(wBtn(wStep == 4 ? "Bitir" : "Sonrakı", true, ok, x -> { wStep++; drawStep(); })); } }
           private void helloCycle(final int g) {
           if (g != helloGen || welcome == null || wStep != 0 || hello == null) return;
           hello.animate().alpha(0f).setDuration(dur(300)).withEndAction(() -> {
           if (g != helloGen || welcome == null || wStep != 0) return;
-          hello.setText(HELLOS[helloIdx++ % HELLOS.length]);
-          hello.animate().alpha(1f).setDuration(dur(400));
-          });
-          hello.postDelayed(() -> helloCycle(g), Math.max(1500, dur(1800)));
-          }
-          private void closeWelcome() {
-          if (welcome == null) return;
-          sp.edit().putBoolean("welcomed", true).apply();
-          final FrameLayout w = welcome;
-          welcome = null;
-          welcomeShowing = false;
-          w.animate().alpha(0f).setDuration(dur(350)).withEndAction(() -> {
-          rootView.removeView(w);
-          applyBars();
-          });
-          }
-          private int speed() {
+          hello.setText(HELLOS[helloIdx++ % HELLOS.length]); hello.animate().alpha(1f).setDuration(dur(400));
+          }); hello.postDelayed(() -> helloCycle(g), Math.max(1500, dur(1800))); } private void closeWelcome() {
+          if (welcome == null) return; sp.edit().putBoolean("welcomed", true).apply();
+          final FrameLayout w = welcome; welcome = null; welcomeShowing = false;
+          w.animate().alpha(0f).setDuration(dur(350)).withEndAction(() -> { rootView.removeView(w); applyBars();
+          }); } private int speed() {
           try { return Integer.parseInt(sp.getString("animSpeed", "100")); } catch (Exception e) { return 100; }
-          }
-          private int iconScale() {
+          } private int iconScale() {
           try { return Integer.parseInt(sp.getString("iconScale", "100")); } catch (Exception e) { return 100; }
-          }
-          private boolean animOn() { return !sp.getString("animOn", "on").equals("off"); }
+          } private boolean animOn() { return !sp.getString("animOn", "on").equals("off"); }
           private long dur(long base) { return animOn() ? Math.max(1, base * 100 / speed()) : 0; }
           private void applyWebStyle() {
-          if (web != null) web.evaluateJavascript("window.__farsApply&&window.__farsApply()", null);
-          }
+          if (web != null) web.evaluateJavascript("window.__farsApply&&window.__farsApply()", null); }
           private int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density); }
-          private GradientDrawable rounded(int color, int r) {
-          GradientDrawable g = new GradientDrawable();
-          g.setColor(color);
-          g.setCornerRadius(r);
-          return g;
-          }
-          private GradientDrawable oval(int color) {
-          GradientDrawable g = new GradientDrawable();
-          g.setShape(GradientDrawable.OVAL);
-          g.setColor(color);
-          g.setStroke(dp(2), Color.argb(170, 255, 255, 255));
-          return g;
-          }
-          private TextView txt(String s, int size, int color, boolean bold) {
-          TextView t = new TextView(this);
-          t.setText(s);
-          t.setTextSize(size);
-          t.setTextColor(color);
-          if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
-          return t;
-          }
-          private TextView chip(String s, boolean sel) {
-          TextView t = txt(s, 14, Color.WHITE, false);
-          t.setPadding(dp(14), dp(8), dp(14), dp(8));
-          styleChip(t, sel);
-          return t;
-          }
+          private GradientDrawable rounded(int color, int r) { GradientDrawable g = new GradientDrawable();
+          g.setColor(color); g.setCornerRadius(r); return g; } private GradientDrawable oval(int color) {
+          GradientDrawable g = new GradientDrawable(); g.setShape(GradientDrawable.OVAL); g.setColor(color);
+          g.setStroke(dp(2), Color.argb(170, 255, 255, 255)); return g; }
+          private TextView txt(String s, int size, int color, boolean bold) { TextView t = new TextView(this);
+          t.setText(s); t.setTextSize(size); t.setTextColor(color);
+          if (bold) t.setTypeface(Typeface.DEFAULT_BOLD); return t; }
+          private TextView chip(String s, boolean sel) { TextView t = txt(s, 14, Color.WHITE, false);
+          t.setPadding(dp(14), dp(8), dp(14), dp(8)); styleChip(t, sel); return t; }
           private void styleChip(TextView t, boolean sel) {
           t.setBackground(rounded(sel ? Color.argb(235, 255, 255, 255) : Color.argb(60, 255, 255, 255), dp(20)));
-          t.setTextColor(sel ? Color.BLACK : Color.WHITE);
-          }
+          t.setTextColor(sel ? Color.BLACK : Color.WHITE); }
           private void chipRow(LinearLayout parent, String title, String key, String def,
           String[] vals, String[] labels, Runnable after) {
           TextView lb = txt(title, 13, Color.argb(180, 255, 255, 255), false);
-          lb.setPadding(0, dp(16), 0, dp(6));
-          parent.addView(lb);
-          HorizontalScrollView hs = new HorizontalScrollView(this);
-          hs.setHorizontalScrollBarEnabled(false);
-          LinearLayout row = new LinearLayout(this);
-          hs.addView(row);
-          final TextView[] chips = new TextView[vals.length];
-          for (int i = 0; i < vals.length; i++) {
-          final int idx = i;
-          chips[i] = chip(labels[i], vals[i].equals(sp.getString(key, def)));
-          chips[i].setOnClickListener(v -> {
-          sp.edit().putString(key, vals[idx]).apply();
-          for (int j = 0; j < chips.length; j++) styleChip(chips[j], j == idx);
-          if (after != null) after.run();
-          });
-          LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-          lp.setMargins(0, 0, dp(8), 0);
-          row.addView(chips[i], lp);
-          }
-          parent.addView(hs);
-          }
-          @Override protected void onCreate(Bundle b) {
-          super.onCreate(b);
-          setShowWhenLocked(true);
-          setTurnScreenOn(true);
-          getWindow().addFlags(WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD);
+          lb.setPadding(0, dp(16), 0, dp(6)); parent.addView(lb);
+          HorizontalScrollView hs = new HorizontalScrollView(this); hs.setHorizontalScrollBarEnabled(false);
+          LinearLayout row = new LinearLayout(this); hs.addView(row);
+          final TextView[] chips = new TextView[vals.length]; for (int i = 0; i < vals.length; i++) {
+          final int idx = i; chips[i] = chip(labels[i], vals[i].equals(sp.getString(key, def)));
+          chips[i].setOnClickListener(v -> { sp.edit().putString(key, vals[idx]).apply();
+          for (int j = 0; j < chips.length; j++) styleChip(chips[j], j == idx); if (after != null) after.run();
+          }); LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+          lp.setMargins(0, 0, dp(8), 0); row.addView(chips[i], lp); } parent.addView(hs); }
+          @Override protected void onCreate(Bundle b) { super.onCreate(b); setShowWhenLocked(true);
+          setTurnScreenOn(true); getWindow().addFlags(WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD);
           sp = getSharedPreferences("fars", MODE_PRIVATE);
           getWindow().addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
           getWindow().setStatusBarColor(Color.TRANSPARENT);
           if (android.os.Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
           else getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
-          FrameLayout root = new FrameLayout(this);
-          web = new WebView(this);
-          web.getSettings().setJavaScriptEnabled(true);
-          web.getSettings().setDomStorageEnabled(true);
-          web.addJavascriptInterface(new Bridge(), "Android");
-          web.setWebViewClient(new WebViewClient() {
+          FrameLayout root = new FrameLayout(this); web = new WebView(this);
+          web.getSettings().setJavaScriptEnabled(true); web.getSettings().setDomStorageEnabled(true);
+          web.addJavascriptInterface(new Bridge(), "Android"); web.setWebViewClient(new WebViewClient() {
           @Override public void onPageFinished(WebView v, String url) {
-          web.evaluateJavascript(readAsset("inject.js"), null);
-          }
-          });
+          web.evaluateJavascript(readAsset("inject.js"), null); } });
           web.setOnLongClickListener(v -> { showApps(); return true; });
           root.addView(web, new FrameLayout.LayoutParams(-1, -1));
           cc = new ControlCenter(this, () -> openSettingsPanel());
-          root.addView(cc.getView(), new FrameLayout.LayoutParams(-1, -1));
-          buildSettings();
-          root.addView(settings, new FrameLayout.LayoutParams(-1, -1));
-          buildLock();
-          root.addView(lock, new FrameLayout.LayoutParams(-1, -1));
-          island = new DynamicIsland(this);
-          root.addView(island.getView());
-          FarsNotifService.island = island;
-          island.start();
-          rootView = root;
-          if (!sp.getBoolean("welcomed", false)) showWelcome();
-          setContentView(root);
-          applyBars();
-          web.loadUrl("file:///android_asset/index.html");
-          IntentFilter f = new IntentFilter();
-          f.addAction(Intent.ACTION_SCREEN_OFF);
-          f.addAction(Intent.ACTION_SCREEN_ON);
-          registerReceiver(screenRx, f);
-          }
+          root.addView(cc.getView(), new FrameLayout.LayoutParams(-1, -1)); buildSettings();
+          root.addView(settings, new FrameLayout.LayoutParams(-1, -1)); buildLock();
+          root.addView(lock, new FrameLayout.LayoutParams(-1, -1)); island = new DynamicIsland(this);
+          root.addView(island.getView()); FarsNotifService.island = island; island.start(); rootView = root;
+          if (!sp.getBoolean("welcomed", false)) showWelcome(); setContentView(root); applyBars();
+          web.loadUrl("file:///android_asset/index.html"); IntentFilter f = new IntentFilter();
+          f.addAction(Intent.ACTION_SCREEN_OFF); f.addAction(Intent.ACTION_SCREEN_ON);
+          registerReceiver(screenRx, f); }
           @Override protected void onResume() { super.onResume(); if (locked) tryAuth(); }
-          @Override protected void onDestroy() {
-          super.onDestroy();
-          try { unregisterReceiver(screenRx); } catch (Exception e) { }
-          FarsNotifService.island = null;
-          if (island != null) island.stop();
-          }
-          @Override protected void onNewIntent(Intent i) {
-          super.onNewIntent(i);
-          closeApps();
-          cc.close();
-          if (!customizing) settings.setVisibility(View.GONE);
-          }
-          @Override public void onBackPressed() {
-          if (customizing) { exitCustomize(); return; }
+          @Override protected void onDestroy() { super.onDestroy();
+          try { unregisterReceiver(screenRx); } catch (Exception e) { } FarsNotifService.island = null;
+          if (island != null) island.stop(); } @Override protected void onNewIntent(Intent i) {
+          super.onNewIntent(i); closeApps(); cc.close(); if (!customizing) settings.setVisibility(View.GONE); }
+          @Override public void onBackPressed() { if (customizing) { exitCustomize(); return; }
           if (locked) return;
           if (settings.getVisibility() == View.VISIBLE) { settings.setVisibility(View.GONE); return; }
-          if (cc.isOpen()) { cc.close(); return; }
-          closeApps();
-          }
+          if (cc.isOpen()) { cc.close(); return; } closeApps(); }
           @Override public boolean dispatchTouchEvent(MotionEvent e) {
           boolean free = !locked && !customizing && !cc.isOpen()
-          && settings.getVisibility() != View.VISIBLE && lock.getVisibility() != View.VISIBLE;
-          if (free) {
-          if (e.getAction() == MotionEvent.ACTION_DOWN) {
-          ty0 = e.getY() < dp(110) ? e.getY() : -1f;
+          && settings.getVisibility() != View.VISIBLE && lock.getVisibility() != View.VISIBLE; if (free) {
+          if (e.getAction() == MotionEvent.ACTION_DOWN) { ty0 = e.getY() < dp(110) ? e.getY() : -1f;
           } else if (e.getAction() == MotionEvent.ACTION_MOVE && ty0 >= 0 && e.getY() - ty0 > dp(70)) {
-          ty0 = -1f;
-          cc.open();
-          MotionEvent c = MotionEvent.obtain(e);
-          c.setAction(MotionEvent.ACTION_CANCEL);
-          super.dispatchTouchEvent(c);
-          c.recycle();
-          return true;
-          }
-          }
-          return super.dispatchTouchEvent(e);
-          }
-          private void buildLock() {
-          lock = new FrameLayout(this);
-          lock.setVisibility(View.GONE);
-          lock.setBackgroundColor(Color.BLACK);
-          lock.setClickable(true);
-          ImageView img = new ImageView(this);
-          img.setScaleType(ImageView.ScaleType.CENTER_CROP);
-          try {
-          Bitmap bm = BitmapFactory.decodeStream(getAssets().open("lock.jpg"));
-          img.setImageBitmap(bm);
-          } catch (Exception e) { }
-          lock.addView(img, new FrameLayout.LayoutParams(-1, -1));
-          LinearLayout col = new LinearLayout(this);
-          col.setOrientation(LinearLayout.VERTICAL);
-          col.setGravity(Gravity.CENTER_HORIZONTAL);
-          clock = new BigClock(this);
-          dateTv = new TextClock(this);
-          dateTv.setFormat24Hour("EEE, d MMMM");
-          dateTv.setFormat12Hour("EEE, d MMMM");
-          dateTv.setTextSize(19);
-          dateTv.setTypeface(Typeface.DEFAULT_BOLD);
-          dateTv.setGravity(Gravity.CENTER);
-          col.addView(dateTv);
+          ty0 = -1f; cc.open(); MotionEvent c = MotionEvent.obtain(e); c.setAction(MotionEvent.ACTION_CANCEL);
+          super.dispatchTouchEvent(c); c.recycle(); return true; } } return super.dispatchTouchEvent(e); }
+          private void buildLock() { lock = new FrameLayout(this); lock.setVisibility(View.GONE);
+          lock.setBackgroundColor(Color.BLACK); lock.setClickable(true); ImageView img = new ImageView(this);
+          img.setScaleType(ImageView.ScaleType.CENTER_CROP); try {
+          Bitmap bm = BitmapFactory.decodeStream(getAssets().open("lock.jpg")); img.setImageBitmap(bm);
+          } catch (Exception e) { } lock.addView(img, new FrameLayout.LayoutParams(-1, -1));
+          LinearLayout col = new LinearLayout(this); col.setOrientation(LinearLayout.VERTICAL);
+          col.setGravity(Gravity.CENTER_HORIZONTAL); clock = new BigClock(this); dateTv = new TextClock(this);
+          dateTv.setFormat24Hour("EEE, d MMMM"); dateTv.setFormat12Hour("EEE, d MMMM"); dateTv.setTextSize(19);
+          dateTv.setTypeface(Typeface.DEFAULT_BOLD); dateTv.setGravity(Gravity.CENTER); col.addView(dateTv);
           col.addView(clock, new LinearLayout.LayoutParams(-1, -2));
           FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-1, -2, Gravity.TOP);
-          lp.topMargin = dp(56);
-          lock.addView(col, lp);
-          hint = txt("", 15, Color.argb(200, 255, 255, 255), false);
-          hint.setGravity(Gravity.CENTER);
+          lp.topMargin = dp(56); lock.addView(col, lp);
+          hint = txt("", 15, Color.argb(200, 255, 255, 255), false); hint.setGravity(Gravity.CENTER);
           FrameLayout.LayoutParams hp = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
-          hp.bottomMargin = dp(40);
-          lock.addView(hint, hp);
-          fp = new FpView(this);
+          hp.bottomMargin = dp(40); lock.addView(hint, hp); fp = new FpView(this);
           lock.addView(fp, new FrameLayout.LayoutParams(dp(110), dp(110), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
-          buildSheet();
-          lock.addView(sheet, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
-          final float[] d = new float[2];
-          final boolean[] longDone = new boolean[1];
+          buildSheet(); lock.addView(sheet, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+          final float[] d = new float[2]; final boolean[] longDone = new boolean[1];
           final Runnable longRun = () -> { longDone[0] = true; if (!customizing) enterCustomize(); };
-          lock.setOnTouchListener((v, e) -> {
-          switch (e.getAction()) {
-          case MotionEvent.ACTION_DOWN:
+          lock.setOnTouchListener((v, e) -> { switch (e.getAction()) { case MotionEvent.ACTION_DOWN:
           d[0] = e.getX(); d[1] = e.getY(); longDone[0] = false;
-          if (!customizing) lock.postDelayed(longRun, 550);
-          break;
-          case MotionEvent.ACTION_MOVE:
+          if (!customizing) lock.postDelayed(longRun, 550); break; case MotionEvent.ACTION_MOVE:
           if (Math.abs(e.getY() - d[1]) > 25 || Math.abs(e.getX() - d[0]) > 25) lock.removeCallbacks(longRun);
-          break;
-          case MotionEvent.ACTION_UP:
-          lock.removeCallbacks(longRun);
-          if (!customizing && !longDone[0]) {
-          float dy = d[1] - e.getY();
-          if (dy > 120 || Math.abs(dy) < 20) authenticate();
-          }
-          break;
-          case MotionEvent.ACTION_CANCEL:
-          lock.removeCallbacks(longRun);
-          break;
-          }
-          return true;
-          });
-          applyClockStyle();
-          refreshFp();
-          }
-          private void buildSheet() {
-          sheet = new LinearLayout(this);
+          break; case MotionEvent.ACTION_UP: lock.removeCallbacks(longRun); if (!customizing && !longDone[0]) {
+          float dy = d[1] - e.getY(); if (dy > 120 || Math.abs(dy) < 20) authenticate(); } break;
+          case MotionEvent.ACTION_CANCEL: lock.removeCallbacks(longRun); break; } return true; });
+          applyClockStyle(); refreshFp(); } private void buildSheet() { sheet = new LinearLayout(this);
           sheet.setOrientation(LinearLayout.VERTICAL);
           sheet.setBackground(rounded(Color.parseColor("#EE1C1C22"), dp(28)));
-          sheet.setPadding(dp(20), dp(18), dp(20), dp(24));
-          sheet.setVisibility(View.GONE);
-          sheet.setClickable(true);
-          sheet.addView(txt("Kilid ekranını özəlləşdir", 18, Color.WHITE, true));
+          sheet.setPadding(dp(20), dp(18), dp(20), dp(24)); sheet.setVisibility(View.GONE);
+          sheet.setClickable(true); sheet.addView(txt("Kilid ekranını özəlləşdir", 18, Color.WHITE, true));
           TextView lb = txt("Saat rəngi", 13, Color.argb(180, 255, 255, 255), false);
-          lb.setPadding(0, dp(14), 0, dp(6));
-          sheet.addView(lb);
-          HorizontalScrollView hs = new HorizontalScrollView(this);
-          hs.setHorizontalScrollBarEnabled(false);
-          LinearLayout sw = new LinearLayout(this);
-          hs.addView(sw);
+          lb.setPadding(0, dp(14), 0, dp(6)); sheet.addView(lb);
+          HorizontalScrollView hs = new HorizontalScrollView(this); hs.setHorizontalScrollBarEnabled(false);
+          LinearLayout sw = new LinearLayout(this); hs.addView(sw);
           int[] cols = {0xFFFFFFFF, 0xFF9CC9FF, 0xFF000000, 0xFFFF6FA8, 0xFF5AD1FF, 0xFFB388FF, 0xFFFF9F43, 0xFF6EE7A0, 0xFFFFE066};
-          for (int c : cols) {
-          View v = new View(this);
-          v.setBackground(oval(c));
+          for (int c : cols) { View v = new View(this); v.setBackground(oval(c));
           v.setOnClickListener(x -> { sp.edit().putInt("clockColor", c).apply(); applyClockStyle(); });
           LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(dp(38), dp(38));
-          l.setMargins(dp(4), dp(4), dp(4), dp(4));
-          sw.addView(v, l);
-          }
-          sheet.addView(hs);
-          chipRow(sheet, "Şrift", "clockFont", "bold",
-          new String[]{"bold", "thin", "serif", "mono"},
+          l.setMargins(dp(4), dp(4), dp(4), dp(4)); sw.addView(v, l); } sheet.addView(hs);
+          chipRow(sheet, "Şrift", "clockFont", "bold", new String[]{"bold", "thin", "serif", "mono"},
           new String[]{"Qalın", "Nazik", "Serif", "Mono"}, () -> applyClockStyle());
-          chipRow(sheet, "Görünüş", "clockStyle", "glass",
-          new String[]{"glass", "solid"},
+          chipRow(sheet, "Görünüş", "clockStyle", "glass", new String[]{"glass", "solid"},
           new String[]{"Şüşə", "Düz"}, () -> applyClockStyle());
           addSeek(sheet, "Saatın eni", 50, sp.getInt("clockW", 80) - 50, p -> {
-          sp.edit().putInt("clockW", p + 50).apply();
-          applyClockStyle();
-          });
+          sp.edit().putInt("clockW", p + 50).apply(); applyClockStyle(); });
           addSeek(sheet, "Saatın uzunluğu", 300, sp.getInt("clockH", 240) - 100, p -> {
-          sp.edit().putInt("clockH", p + 100).apply();
-          applyClockStyle();
-          });
-          TextView done = txt("Bitdi", 16, Color.BLACK, true);
-          done.setGravity(Gravity.CENTER);
-          done.setBackground(rounded(Color.WHITE, dp(24)));
-          done.setOnClickListener(v -> exitCustomize());
-          LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-1, dp(48));
-          dl.topMargin = dp(18);
-          sheet.addView(done, dl);
-          }
+          sp.edit().putInt("clockH", p + 100).apply(); applyClockStyle(); });
+          TextView done = txt("Bitdi", 16, Color.BLACK, true); done.setGravity(Gravity.CENTER);
+          done.setBackground(rounded(Color.WHITE, dp(24))); done.setOnClickListener(v -> exitCustomize());
+          LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-1, dp(48)); dl.topMargin = dp(18);
+          sheet.addView(done, dl); }
           private void addSeek(LinearLayout parent, String label, int max, int prog, java.util.function.IntConsumer cb) {
           TextView lb = txt(label, 13, Color.argb(180, 255, 255, 255), false);
-          lb.setPadding(0, dp(14), 0, dp(2));
-          parent.addView(lb);
-          SeekBar sb = new SeekBar(this);
-          sb.setMax(max);
-          sb.setProgress(prog);
+          lb.setPadding(0, dp(14), 0, dp(2)); parent.addView(lb); SeekBar sb = new SeekBar(this);
+          sb.setMax(max); sb.setProgress(prog);
           sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
           @Override public void onProgressChanged(SeekBar s, int p, boolean user) { cb.accept(p); }
           @Override public void onStartTrackingTouch(SeekBar s) { }
-          @Override public void onStopTrackingTouch(SeekBar s) { }
-          });
-          parent.addView(sb);
-          }
-          private String readAsset(String name) {
-          try {
-          java.io.InputStream in = getAssets().open(name);
-          java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
-          byte[] buf = new byte[4096];
-          int n;
-          while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
-          in.close();
-          return bo.toString("UTF-8");
-          } catch (Exception e) {
-          return "";
-          }
-          }
-          private void applyClockStyle() {
-          int col = sp.getInt("clockColor", Color.WHITE);
-          dateTv.setTextColor(col);
-          String f = sp.getString("clockFont", "bold");
-          Typeface tf;
+          @Override public void onStopTrackingTouch(SeekBar s) { } }); parent.addView(sb); }
+          private String readAsset(String name) { try { java.io.InputStream in = getAssets().open(name);
+          java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream(); byte[] buf = new byte[4096];
+          int n; while ((n = in.read(buf)) > 0) bo.write(buf, 0, n); in.close(); return bo.toString("UTF-8");
+          } catch (Exception e) { return ""; } } private void applyClockStyle() {
+          int col = sp.getInt("clockColor", Color.WHITE); dateTv.setTextColor(col);
+          String f = sp.getString("clockFont", "bold"); Typeface tf;
           if (f.equals("thin")) tf = Typeface.create("sans-serif-thin", Typeface.NORMAL);
           else if (f.equals("serif")) tf = Typeface.create(Typeface.SERIF, Typeface.BOLD);
           else if (f.equals("mono")) tf = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD);
           else tf = Typeface.create("sans-serif-black", Typeface.NORMAL);
           clock.configure(col, sp.getInt("clockW", 80) / 100f, sp.getInt("clockH", 240) / 100f,
-          sp.getString("clockStyle", "glass").equals("glass"), tf);
-          }
-          private void refreshFp() {
+          sp.getString("clockStyle", "glass").equals("glass"), tf); } private void refreshFp() {
           fp.setStyle(sp.getString("fp", "pulse"));
           FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) fp.getLayoutParams();
-          lp.bottomMargin = sp.getInt("fpb", 100);
-          fp.setLayoutParams(lp);
-          }
-          private String hintText() {
+          lp.bottomMargin = sp.getInt("fpb", 100); fp.setLayoutParams(lp); } private String hintText() {
           return sp.getString("fpMode", "dialog").equals("direct")
-          ? "Barmaq izini sensora qoy" : "Barmaq izi üçün yuxarı sürüşdür";
-          }
-          private void resetLockView() {
-          lock.animate().cancel();
-          lock.setAlpha(1f);
-          lock.setTranslationY(0f);
-          lock.setScaleX(1f);
-          lock.setScaleY(1f);
-          lock.setVisibility(View.VISIBLE);
-          hint.setText(hintText());
-          applyClockStyle();
-          refreshFp();
-          }
-          private void showLock() {
-          if (locked) return;
-          locked = true;
-          previewOnly = false;
-          cc.closeNow();
-          settings.setVisibility(View.GONE);
-          resetLockView();
-          }
-          private void showCustomizePreview() {
-          cc.closeNow();
-          settings.setVisibility(View.GONE);
-          previewOnly = true;
-          resetLockView();
-          enterCustomize();
-          }
-          private void enterCustomize() {
-          customizing = true;
-          sheet.setVisibility(View.VISIBLE);
-          sheet.setTranslationY(dp(400));
+          ? "Barmaq izini sensora qoy" : "Barmaq izi üçün yuxarı sürüşdür"; } private void resetLockView() {
+          lock.animate().cancel(); lock.setAlpha(1f); lock.setTranslationY(0f); lock.setScaleX(1f);
+          lock.setScaleY(1f); lock.setVisibility(View.VISIBLE); hint.setText(hintText()); applyClockStyle();
+          refreshFp(); } private void showLock() { if (locked) return; locked = true; previewOnly = false;
+          cc.closeNow(); settings.setVisibility(View.GONE); resetLockView(); }
+          private void showCustomizePreview() { cc.closeNow(); settings.setVisibility(View.GONE);
+          previewOnly = true; resetLockView(); enterCustomize(); } private void enterCustomize() {
+          customizing = true; sheet.setVisibility(View.VISIBLE); sheet.setTranslationY(dp(400));
           sheet.animate().translationY(0f).setDuration(dur(260));
-          hint.setText("Saatın rəngini, şriftini və ölçüsünü dəyiş");
-          }
-          private void exitCustomize() {
+          hint.setText("Saatın rəngini, şriftini və ölçüsünü dəyiş"); } private void exitCustomize() {
           customizing = false;
           sheet.animate().translationY(dp(400)).setDuration(dur(220)).withEndAction(() -> sheet.setVisibility(View.GONE));
-          if (previewOnly) {
-          previewOnly = false;
-          lock.setVisibility(View.GONE);
-          settings.setVisibility(View.VISIBLE);
-          } else {
-          hint.setText(hintText());
-          tryAuth();
-          }
-          }
-          private void unlock() {
-          stopListening();
-          String a = sp.getString("anim", "slide");
+          if (previewOnly) { previewOnly = false; lock.setVisibility(View.GONE);
+          settings.setVisibility(View.VISIBLE); } else { hint.setText(hintText()); tryAuth(); } }
+          private void unlock() { stopListening(); String a = sp.getString("anim", "slide");
           Runnable end = () -> { lock.setVisibility(View.GONE); locked = false; };
           if (a.equals("none") || !animOn()) { end.run(); return; }
-          ViewPropertyAnimator p = lock.animate().setDuration(dur(350));
-          if (a.equals("fade")) p.alpha(0f);
+          ViewPropertyAnimator p = lock.animate().setDuration(dur(350)); if (a.equals("fade")) p.alpha(0f);
           else if (a.equals("zoom")) p.alpha(0f).scaleX(1.3f).scaleY(1.3f);
-          else p.translationY(-lock.getHeight());
-          p.withEndAction(end);
-          }
-          private void tryAuth() {
+          else p.translationY(-lock.getHeight()); p.withEndAction(end); } private void tryAuth() {
           if (!locked || customizing) return;
-          if (sp.getString("fpMode", "dialog").equals("direct")) startListening();
-          else authenticate();
-          }
-          private void authenticate() {
-          if (!locked || prompting || customizing) return;
-          prompting = true;
-          stopListening();
-          BiometricPrompt bp = new BiometricPrompt.Builder(this)
-          .setTitle("Fars UI")
-          .setNegativeButton("Ləğv et", getMainExecutor(), (d, w) -> {
-          prompting = false;
-          if (sp.getString("fpMode", "dialog").equals("direct")) startListening();
-          })
-          .build();
+          if (sp.getString("fpMode", "dialog").equals("direct")) startListening(); else authenticate(); }
+          private void authenticate() { if (!locked || prompting || customizing) return; prompting = true;
+          stopListening(); BiometricPrompt bp = new BiometricPrompt.Builder(this) .setTitle("Fars UI")
+          .setNegativeButton("Ləğv et", getMainExecutor(), (d, w) -> { prompting = false;
+          if (sp.getString("fpMode", "dialog").equals("direct")) startListening(); }) .build();
           CancellationSignal cancel = new CancellationSignal();
           bp.authenticate(cancel, getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
           @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult r) {
-          prompting = false;
-          unlock();
-          }
-          @Override public void onAuthenticationError(int code, CharSequence msg) {
-          prompting = false;
-          hint.setText("Yenidən yuxarı sürüşdür");
-          }
-          });
-          }
-          private void startListening() {
-          if (!locked || listening || prompting || customizing) return;
-          try {
+          prompting = false; unlock(); }
+          @Override public void onAuthenticationError(int code, CharSequence msg) { prompting = false;
+          hint.setText("Yenidən yuxarı sürüşdür"); } }); } private void startListening() {
+          if (!locked || listening || prompting || customizing) return; try {
           fm = getSystemService(FingerprintManager.class);
-          if (fm == null || !fm.isHardwareDetected() || !fm.hasEnrolledFingerprints()) {
-          authenticate();
-          return;
-          }
-          fpCancel = new CancellationSignal();
-          listening = true;
+          if (fm == null || !fm.isHardwareDetected() || !fm.hasEnrolledFingerprints()) { authenticate(); return;
+          } fpCancel = new CancellationSignal(); listening = true;
           fm.authenticate(null, fpCancel, 0, new FingerprintManager.AuthenticationCallback() {
           @Override public void onAuthenticationSucceeded(FingerprintManager.AuthenticationResult r) {
-          listening = false;
-          unlock();
-          }
-          @Override public void onAuthenticationFailed() {
-          hint.setText("Tanınmadı, yenidən qoy");
-          }
-          @Override public void onAuthenticationHelp(int code, CharSequence msg) {
-          hint.setText(msg);
-          }
-          @Override public void onAuthenticationError(int code, CharSequence msg) {
-          listening = false;
-          if (code != FingerprintManager.FINGERPRINT_ERROR_CANCELED) hint.setText(msg + " — yuxarı sürüşdür");
-          }
-          }, null);
-          } catch (Exception e) {
-          listening = false;
-          authenticate();
-          }
-          }
+          listening = false; unlock(); } @Override public void onAuthenticationFailed() {
+          hint.setText("Tanınmadı, yenidən qoy"); }
+          @Override public void onAuthenticationHelp(int code, CharSequence msg) { hint.setText(msg); }
+          @Override public void onAuthenticationError(int code, CharSequence msg) { listening = false;
+          if (code != FingerprintManager.FINGERPRINT_ERROR_CANCELED) hint.setText(msg + " — yuxarı sürüşdür"); }
+          }, null); } catch (Exception e) { listening = false; authenticate(); } }
           private void stopListening() {
-          if (fpCancel != null) { try { fpCancel.cancel(); } catch (Exception e) { } }
-          fpCancel = null;
-          listening = false;
-          }
-          private void buildSettings() {
-          settings = new FrameLayout(this);
-          settings.setBackgroundColor(Color.parseColor("#F2121218"));
-          settings.setVisibility(View.GONE);
-          settings.setClickable(true);
-          ScrollView sv = new ScrollView(this);
-          LinearLayout box = new LinearLayout(this);
-          box.setOrientation(LinearLayout.VERTICAL);
-          box.setPadding(dp(20), dp(56), dp(20), dp(40));
-          sv.addView(box);
+          if (fpCancel != null) { try { fpCancel.cancel(); } catch (Exception e) { } } fpCancel = null;
+          listening = false; } private void buildSettings() { settings = new FrameLayout(this);
+          settings.setBackgroundColor(Color.parseColor("#F2121218")); settings.setVisibility(View.GONE);
+          settings.setClickable(true); ScrollView sv = new ScrollView(this);
+          LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL);
+          box.setPadding(dp(20), dp(56), dp(20), dp(40)); sv.addView(box);
           settings.addView(sv, new FrameLayout.LayoutParams(-1, -1));
           box.addView(txt("Fars UI ayarları", 24, Color.WHITE, true));
           TextView cust = txt("🔒  Kilid ekranını özəlləşdir", 16, Color.WHITE, false);
           cust.setPadding(dp(18), dp(14), dp(18), dp(14));
           cust.setBackground(rounded(Color.argb(60, 255, 255, 255), dp(18)));
           cust.setOnClickListener(v -> showCustomizePreview());
-          LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2);
-          cl.topMargin = dp(18);
-          box.addView(cust, cl);
-          chipRow(box, "Barmaq izi animasiyası", "fp", "pulse",
+          LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2); cl.topMargin = dp(18);
+          box.addView(cust, cl); chipRow(box, "Barmaq izi animasiyası", "fp", "pulse",
           new String[]{"pulse", "ripple", "glow", "spin", "aurora", "static", "none"},
           new String[]{"Pulse", "Ripple", "Glow", "Spin", "Aurora", "Sabit", "Gizlət"}, () -> refreshFp());
-          chipRow(box, "Barmaq izi rejimi", "fpMode", "dialog",
-          new String[]{"dialog", "direct"},
+          chipRow(box, "Barmaq izi rejimi", "fpMode", "dialog", new String[]{"dialog", "direct"},
           new String[]{"Pəncərə ilə", "Birbaşa sensor"}, () -> stopListening());
           chipRow(box, "Kilid açılış animasiyası", "anim", "slide",
-          new String[]{"slide", "fade", "zoom", "none"},
-          new String[]{"Slide", "Fade", "Zoom", "Yoxdur"}, null);
-          TextView sh = txt("Sistem", 16, Color.WHITE, true);
-          sh.setPadding(0, dp(24), 0, 0);
-          box.addView(sh);
+          new String[]{"slide", "fade", "zoom", "none"}, new String[]{"Slide", "Fade", "Zoom", "Yoxdur"}, null);
+          TextView sh = txt("Sistem", 16, Color.WHITE, true); sh.setPadding(0, dp(24), 0, 0); box.addView(sh);
           chipRow(box, "Telefonun status və naviqasiya paneli", "immersive", "off",
           new String[]{"off", "on"}, new String[]{"Göstər", "Gizlət"}, () -> applyBars());
           TextView wl = txt("👋  Qarşılama ekranını yenidən göstər", 15, Color.WHITE, false);
           wl.setPadding(dp(18), dp(14), dp(18), dp(14));
           wl.setBackground(rounded(Color.argb(60, 255, 255, 255), dp(18)));
           wl.setOnClickListener(v -> { settings.setVisibility(View.GONE); showWelcome(); });
-          LinearLayout.LayoutParams wll = new LinearLayout.LayoutParams(-1, -2);
-          wll.topMargin = dp(12);
-          box.addView(wl, wll);
-          TextView ih = txt("Dynamic Island", 16, Color.WHITE, true);
-          ih.setPadding(0, dp(24), 0, 0);
-          box.addView(ih);
-          chipRow(box, "Dynamic Island", "island", "on",
+          LinearLayout.LayoutParams wll = new LinearLayout.LayoutParams(-1, -2); wll.topMargin = dp(12);
+          box.addView(wl, wll); TextView ih = txt("Dynamic Island", 16, Color.WHITE, true);
+          ih.setPadding(0, dp(24), 0, 0); box.addView(ih); chipRow(box, "Dynamic Island", "island", "on",
           new String[]{"on", "off"}, new String[]{"Açıq", "Bağlı"}, () -> { if (island != null) island.onSettingChanged(); });
           TextView perm = txt("🔔  Bildiriş icazəsi ver (mesaj və musiqi üçün)", 15, Color.WHITE, false);
           perm.setPadding(dp(18), dp(14), dp(18), dp(14));
           perm.setBackground(rounded(Color.argb(60, 255, 255, 255), dp(18)));
           perm.setOnClickListener(v -> startActivity(new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
-          LinearLayout.LayoutParams pml = new LinearLayout.LayoutParams(-1, -2);
-          pml.topMargin = dp(12);
-          box.addView(perm, pml);
-          TextView ah = txt("Animasiyalar (One UI 7 tərzi)", 16, Color.WHITE, true);
-          ah.setPadding(0, dp(24), 0, 0);
-          box.addView(ah);
-          chipRow(box, "Animasiyalar", "animOn", "on",
+          LinearLayout.LayoutParams pml = new LinearLayout.LayoutParams(-1, -2); pml.topMargin = dp(12);
+          box.addView(perm, pml); TextView ah = txt("Animasiyalar (One UI 7 tərzi)", 16, Color.WHITE, true);
+          ah.setPadding(0, dp(24), 0, 0); box.addView(ah); chipRow(box, "Animasiyalar", "animOn", "on",
           new String[]{"on", "off"}, new String[]{"Açıq", "Bağlı"}, () -> applyWebStyle());
-          chipRow(box, "Animasiya sürəti", "animSpeed", "100",
-          new String[]{"50", "75", "100", "150", "200"},
+          chipRow(box, "Animasiya sürəti", "animSpeed", "100", new String[]{"50", "75", "100", "150", "200"},
           new String[]{"Çox yavaş", "Yavaş", "Normal", "Sürətli", "Çox sürətli"}, () -> applyWebStyle());
-          chipRow(box, "İkon ölçüsü", "iconScale", "100",
-          new String[]{"80", "90", "100", "115", "130"},
+          chipRow(box, "İkon ölçüsü", "iconScale", "100", new String[]{"80", "90", "100", "115", "130"},
           new String[]{"Kiçik", "Orta-kiçik", "Normal", "Böyük", "Çox böyük"}, () -> applyWebStyle());
           chipRow(box, "İkon adları", "hideNames", "off",
           new String[]{"off", "on"}, new String[]{"Göstər", "Gizlət"}, () -> applyWebStyle());
           TextView pl = txt("Barmaq izi ikonunun yeri (aşağıdan)", 13, Color.argb(180, 255, 255, 255), false);
-          pl.setPadding(0, dp(16), 0, dp(4));
-          box.addView(pl);
-          SeekBar sb = new SeekBar(this);
-          sb.setMax(600);
+          pl.setPadding(0, dp(16), 0, dp(4)); box.addView(pl); SeekBar sb = new SeekBar(this); sb.setMax(600);
           sb.setProgress(sp.getInt("fpb", 100));
           sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
           @Override public void onProgressChanged(SeekBar s, int p, boolean user) {
-          sp.edit().putInt("fpb", p).apply();
-          refreshFp();
-          }
+          sp.edit().putInt("fpb", p).apply(); refreshFp(); }
           @Override public void onStartTrackingTouch(SeekBar s) { }
-          @Override public void onStopTrackingTouch(SeekBar s) { }
-          });
-          box.addView(sb);
-          TextView close = txt("Bağla", 16, Color.BLACK, true);
-          close.setGravity(Gravity.CENTER);
+          @Override public void onStopTrackingTouch(SeekBar s) { } }); box.addView(sb);
+          TextView close = txt("Bağla", 16, Color.BLACK, true); close.setGravity(Gravity.CENTER);
           close.setBackground(rounded(Color.WHITE, dp(24)));
           close.setOnClickListener(v -> settings.setVisibility(View.GONE));
-          LinearLayout.LayoutParams xl = new LinearLayout.LayoutParams(-1, dp(48));
-          xl.topMargin = dp(28);
-          box.addView(close, xl);
-          }
-          private void openSettingsPanel() {
-          cc.closeNow();
-          settings.setVisibility(View.VISIBLE);
-          }
-          private void realApp(String k) {
-          try {
+          LinearLayout.LayoutParams xl = new LinearLayout.LayoutParams(-1, dp(48)); xl.topMargin = dp(28);
+          box.addView(close, xl); } private void openSettingsPanel() { cc.closeNow();
+          settings.setVisibility(View.VISIBLE); } private void realApp(String k) { try {
           Intent i = k.equals("camera") ? new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE)
           : k.equals("phone") ? new Intent(Intent.ACTION_DIAL)
           : k.equals("google") ? getPackageManager().getLaunchIntentForPackage("com.google.android.googlequicksearchbox")
           : Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_BROWSER);
           if (i == null) i = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.google.com"));
-          startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-          } catch (Exception e) { }
-          }
-          private void showApps() {
-          PackageManager pm = getPackageManager();
+          startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception e) { } }
+          private void showApps() { PackageManager pm = getPackageManager();
           Intent q = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
           List<ResolveInfo> list = pm.queryIntentActivities(q, 0);
           list.sort(new ResolveInfo.DisplayNameComparator(pm));
@@ -961,751 +536,336 @@ jobs:
           for (int i = 0; i < names.length; i++) names[i] = list.get(i).loadLabel(pm);
           new AlertDialog.Builder(this).setItems(names, (d, i) -> {
           Intent open = pm.getLaunchIntentForPackage(list.get(i).activityInfo.packageName);
-          if (open != null) startActivity(open);
-          }).show();
-          }
-          private void closeApps() {
-          web.evaluateJavascript("document.querySelectorAll('.app').forEach(a=>a.close())", null);
-          }
-          }
+          if (open != null) startActivity(open); }).show(); } private void closeApps() {
+          web.evaluateJavascript("document.querySelectorAll('.app').forEach(a=>a.close())", null); } }
           EOF
           cat > app/src/main/java/az/fars/launcher/FpView.java <<'EOF'
-          package az.fars.launcher;
-          import android.animation.ValueAnimator;
-          import android.content.Context;
-          import android.graphics.Canvas;
-          import android.graphics.Color;
-          import android.graphics.Paint;
-          import android.graphics.RectF;
-          import android.view.View;
-          import android.view.animation.LinearInterpolator;
-          public class FpView extends View {
+          package az.fars.launcher; import android.animation.ValueAnimator; import android.content.Context;
+          import android.graphics.Canvas; import android.graphics.Color; import android.graphics.Paint;
+          import android.graphics.RectF; import android.view.View;
+          import android.view.animation.LinearInterpolator; public class FpView extends View {
           private final Paint arc = new Paint(Paint.ANTI_ALIAS_FLAG);
           private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
-          private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
-          private final RectF rf = new RectF();
-          private ValueAnimator anim;
-          private float t = 0f;
-          private String style = "pulse";
-          public FpView(Context c) {
-          super(c);
-          arc.setStyle(Paint.Style.STROKE);
-          arc.setStrokeCap(Paint.Cap.ROUND);
-          fill.setStyle(Paint.Style.FILL);
-          ring.setStyle(Paint.Style.STROKE);
-          ring.setStrokeCap(Paint.Cap.ROUND);
-          }
-          public void setStyle(String s) {
-          style = s;
-          if (anim != null) anim.cancel();
-          if (s.equals("none")) { setVisibility(GONE); return; }
-          setVisibility(VISIBLE);
-          t = 0f;
-          if (s.equals("static")) { invalidate(); return; }
+          private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG); private final RectF rf = new RectF();
+          private ValueAnimator anim; private float t = 0f; private String style = "pulse";
+          public FpView(Context c) { super(c); arc.setStyle(Paint.Style.STROKE);
+          arc.setStrokeCap(Paint.Cap.ROUND); fill.setStyle(Paint.Style.FILL); ring.setStyle(Paint.Style.STROKE);
+          ring.setStrokeCap(Paint.Cap.ROUND); } public void setStyle(String s) { style = s;
+          if (anim != null) anim.cancel(); if (s.equals("none")) { setVisibility(GONE); return; }
+          setVisibility(VISIBLE); t = 0f; if (s.equals("static")) { invalidate(); return; }
           anim = ValueAnimator.ofFloat(0f, 1f);
           anim.setDuration(s.equals("spin") ? 3000 : (s.equals("aurora") ? 6000 : 1800));
-          anim.setInterpolator(new LinearInterpolator());
-          anim.setRepeatCount(ValueAnimator.INFINITE);
-          anim.addUpdateListener(a -> { t = (float) a.getAnimatedValue(); invalidate(); });
-          anim.start();
-          }
-          @Override protected void onAttachedToWindow() {
-          super.onAttachedToWindow();
-          setStyle(style);
-          }
-          @Override protected void onDetachedFromWindow() {
-          super.onDetachedFromWindow();
-          if (anim != null) anim.cancel();
-          }
-          @Override protected void onDraw(Canvas c) {
-          float w = getWidth();
-          float cx = w / 2f, cy = getHeight() / 2f;
-          float base = w * 0.34f;
-          float s = 1f, a = 1f;
-          int col = Color.WHITE;
-          double ph = t * 2 * Math.PI;
+          anim.setInterpolator(new LinearInterpolator()); anim.setRepeatCount(ValueAnimator.INFINITE);
+          anim.addUpdateListener(a -> { t = (float) a.getAnimatedValue(); invalidate(); }); anim.start(); }
+          @Override protected void onAttachedToWindow() { super.onAttachedToWindow(); setStyle(style); }
+          @Override protected void onDetachedFromWindow() { super.onDetachedFromWindow();
+          if (anim != null) anim.cancel(); } @Override protected void onDraw(Canvas c) { float w = getWidth();
+          float cx = w / 2f, cy = getHeight() / 2f; float base = w * 0.34f; float s = 1f, a = 1f;
+          int col = Color.WHITE; double ph = t * 2 * Math.PI;
           if (style.equals("pulse")) s = 1f + 0.12f * (float) Math.sin(ph);
           if (style.equals("glow")) a = 0.65f + 0.35f * (float) Math.sin(ph);
-          if (style.equals("aurora")) col = Color.HSVToColor(new float[]{t * 360f, 0.45f, 1f});
-          c.save();
-          c.scale(s, s, cx, cy);
-          fill.setColor(Color.argb((int) (70 * a), 255, 255, 255));
-          c.drawCircle(cx, cy, base * 1.25f, fill);
-          if (style.equals("ripple")) {
-          ring.setStrokeWidth(w * 0.015f);
-          for (int k = 0; k < 2; k++) {
-          float p = (t + k * 0.5f) % 1f;
+          if (style.equals("aurora")) col = Color.HSVToColor(new float[]{t * 360f, 0.45f, 1f}); c.save();
+          c.scale(s, s, cx, cy); fill.setColor(Color.argb((int) (70 * a), 255, 255, 255));
+          c.drawCircle(cx, cy, base * 1.25f, fill); if (style.equals("ripple")) {
+          ring.setStrokeWidth(w * 0.015f); for (int k = 0; k < 2; k++) { float p = (t + k * 0.5f) % 1f;
           ring.setColor(Color.argb((int) (150 * (1f - p)), 255, 255, 255));
-          c.drawCircle(cx, cy, base * 1.25f + p * w * 0.12f, ring);
-          }
-          }
-          if (style.equals("spin")) {
-          ring.setStrokeWidth(w * 0.03f);
-          ring.setColor(Color.WHITE);
-          c.save();
-          c.rotate(t * 360f, cx, cy);
+          c.drawCircle(cx, cy, base * 1.25f + p * w * 0.12f, ring); } } if (style.equals("spin")) {
+          ring.setStrokeWidth(w * 0.03f); ring.setColor(Color.WHITE); c.save(); c.rotate(t * 360f, cx, cy);
           rf.set(cx - base * 1.25f, cy - base * 1.25f, cx + base * 1.25f, cy + base * 1.25f);
-          c.drawArc(rf, 0, 90, false, ring);
-          c.restore();
-          }
-          arc.setColor(col);
-          arc.setAlpha((int) (255 * a));
-          arc.setStrokeWidth(w * 0.028f);
-          for (int i = 1; i <= 5; i++) {
-          float r = i * base / 5f;
-          rf.set(cx - r, cy - r, cx + r, cy + r);
-          c.drawArc(rf, 200 + i * 7, 140 + (i % 2) * 20, false, arc);
-          c.drawArc(rf, 20 + i * 5, 90, false, arc);
-          }
-          c.restore();
-          }
-          }
+          c.drawArc(rf, 0, 90, false, ring); c.restore(); } arc.setColor(col); arc.setAlpha((int) (255 * a));
+          arc.setStrokeWidth(w * 0.028f); for (int i = 1; i <= 5; i++) { float r = i * base / 5f;
+          rf.set(cx - r, cy - r, cx + r, cy + r); c.drawArc(rf, 200 + i * 7, 140 + (i % 2) * 20, false, arc);
+          c.drawArc(rf, 20 + i * 5, 90, false, arc); } c.restore(); } }
           EOF
           cat > app/src/main/java/az/fars/launcher/VSlider.java <<'EOF'
-          package az.fars.launcher;
-          import android.content.Context;
-          import android.graphics.Canvas;
-          import android.graphics.Color;
-          import android.graphics.Paint;
-          import android.graphics.Path;
-          import android.view.MotionEvent;
-          import android.view.View;
-          public class VSlider extends View {
-          public interface Listener { void onChange(float v); }
-          private float value;
-          private final Listener listener;
-          private final String icon;
+          package az.fars.launcher; import android.content.Context; import android.graphics.Canvas;
+          import android.graphics.Color; import android.graphics.Paint; import android.graphics.Path;
+          import android.view.MotionEvent; import android.view.View; public class VSlider extends View {
+          public interface Listener { void onChange(float v); } private float value;
+          private final Listener listener; private final String icon;
           private final Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG);
           private final Paint fg = new Paint(Paint.ANTI_ALIAS_FLAG);
-          private final Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
-          private final Path clip = new Path();
-          public VSlider(Context c, String icon, float v, Listener l) {
-          super(c);
-          this.icon = icon;
-          this.value = v;
-          this.listener = l;
-          bg.setColor(Color.argb(70, 255, 255, 255));
-          fg.setColor(Color.WHITE);
-          tp.setTextAlign(Paint.Align.CENTER);
-          tp.setColor(Color.parseColor("#1E88E5"));
-          }
-          @Override protected void onDraw(Canvas c) {
-          float w = getWidth(), h = getHeight();
-          clip.reset();
-          clip.addRoundRect(0, 0, w, h, w / 2f, w / 2f, Path.Direction.CW);
-          c.save();
-          c.clipPath(clip);
-          c.drawRect(0, 0, w, h, bg);
-          c.drawRect(0, h * (1f - value), w, h, fg);
-          c.restore();
-          tp.setTextSize(w * 0.38f);
-          c.drawText(icon, w / 2f, h - w * 0.35f, tp);
-          }
+          private final Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG); private final Path clip = new Path();
+          public VSlider(Context c, String icon, float v, Listener l) { super(c); this.icon = icon;
+          this.value = v; this.listener = l; bg.setColor(Color.argb(70, 255, 255, 255));
+          fg.setColor(Color.WHITE); tp.setTextAlign(Paint.Align.CENTER);
+          tp.setColor(Color.parseColor("#1E88E5")); } @Override protected void onDraw(Canvas c) {
+          float w = getWidth(), h = getHeight(); clip.reset();
+          clip.addRoundRect(0, 0, w, h, w / 2f, w / 2f, Path.Direction.CW); c.save(); c.clipPath(clip);
+          c.drawRect(0, 0, w, h, bg); c.drawRect(0, h * (1f - value), w, h, fg); c.restore();
+          tp.setTextSize(w * 0.38f); c.drawText(icon, w / 2f, h - w * 0.35f, tp); }
           @Override public boolean onTouchEvent(MotionEvent e) {
           if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
-          value = Math.max(0f, Math.min(1f, 1f - e.getY() / getHeight()));
-          invalidate();
-          if (listener != null) listener.onChange(value);
-          return true;
-          }
-          }
+          value = Math.max(0f, Math.min(1f, 1f - e.getY() / getHeight())); invalidate();
+          if (listener != null) listener.onChange(value); return true; } }
           EOF
           cat > app/src/main/java/az/fars/launcher/ControlCenter.java <<'EOF'
-          package az.fars.launcher;
-          import android.app.Activity;
-          import android.content.Context;
-          import android.content.Intent;
-          import android.content.pm.ActivityInfo;
-          import android.graphics.Color;
+          package az.fars.launcher; import android.app.Activity; import android.content.Context;
+          import android.content.Intent; import android.content.pm.ActivityInfo; import android.graphics.Color;
           import android.graphics.drawable.GradientDrawable;
-          import android.hardware.camera2.CameraCharacteristics;
-          import android.hardware.camera2.CameraManager;
-          import android.media.AudioManager;
-          import android.provider.Settings;
-          import android.view.Gravity;
-          import android.view.KeyEvent;
-          import android.view.MotionEvent;
-          import android.view.View;
-          import android.view.WindowManager;
-          import android.widget.FrameLayout;
-          import android.widget.LinearLayout;
-          import android.widget.TextView;
-          public class ControlCenter {
-          private final Activity act;
-          private final FrameLayout root;
-          private final LinearLayout col;
-          private final AudioManager am;
-          private CameraManager cm;
-          private String camId;
-          private boolean open = false, torch = false, rotOn = true;
-          private LinearLayout tTorch, tSound, tRot;
+          import android.hardware.camera2.CameraCharacteristics; import android.hardware.camera2.CameraManager;
+          import android.media.AudioManager; import android.provider.Settings; import android.view.Gravity;
+          import android.view.KeyEvent; import android.view.MotionEvent; import android.view.View;
+          import android.view.WindowManager; import android.widget.FrameLayout;
+          import android.widget.LinearLayout; import android.widget.TextView; public class ControlCenter {
+          private final Activity act; private final FrameLayout root; private final LinearLayout col;
+          private final AudioManager am; private CameraManager cm; private String camId;
+          private boolean open = false, torch = false, rotOn = true; private LinearLayout tTorch, tSound, tRot;
           private float dy0;
           private int dp(int v) { return (int) (v * act.getResources().getDisplayMetrics().density); }
-          private GradientDrawable round(int color, int r) {
-          GradientDrawable g = new GradientDrawable();
-          g.setColor(color);
-          g.setCornerRadius(r);
-          return g;
-          }
-          private GradientDrawable oval(int color) {
-          GradientDrawable g = new GradientDrawable();
-          g.setShape(GradientDrawable.OVAL);
-          g.setColor(color);
-          return g;
-          }
-          public ControlCenter(Activity a, Runnable onSettings) {
-          act = a;
-          am = (AudioManager) a.getSystemService(Context.AUDIO_SERVICE);
-          try {
+          private GradientDrawable round(int color, int r) { GradientDrawable g = new GradientDrawable();
+          g.setColor(color); g.setCornerRadius(r); return g; } private GradientDrawable oval(int color) {
+          GradientDrawable g = new GradientDrawable(); g.setShape(GradientDrawable.OVAL); g.setColor(color);
+          return g; } public ControlCenter(Activity a, Runnable onSettings) { act = a;
+          am = (AudioManager) a.getSystemService(Context.AUDIO_SERVICE); try {
           cm = (CameraManager) a.getSystemService(Context.CAMERA_SERVICE);
           for (String id : cm.getCameraIdList()) {
           Boolean f = cm.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_AVAILABLE);
-          if (f != null && f) { camId = id; break; }
-          }
-          } catch (Exception e) { }
-          root = new FrameLayout(a);
-          root.setBackgroundColor(Color.argb(220, 52, 54, 60));
-          root.setVisibility(View.GONE);
-          root.setClickable(true);
-          root.setOnClickListener(v -> close());
-          root.setOnTouchListener((v, e) -> swipe(e));
-          col = new LinearLayout(a);
-          col.setOrientation(LinearLayout.VERTICAL);
-          col.setPadding(dp(16), dp(56), dp(16), dp(16));
+          if (f != null && f) { camId = id; break; } } } catch (Exception e) { } root = new FrameLayout(a);
+          root.setBackgroundColor(Color.argb(220, 52, 54, 60)); root.setVisibility(View.GONE);
+          root.setClickable(true); root.setOnClickListener(v -> close());
+          root.setOnTouchListener((v, e) -> swipe(e)); col = new LinearLayout(a);
+          col.setOrientation(LinearLayout.VERTICAL); col.setPadding(dp(16), dp(56), dp(16), dp(16));
           col.setOnTouchListener((v, e) -> { swipe(e); return false; });
           root.addView(col, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
-          LinearLayout top = new LinearLayout(a);
-          top.setGravity(Gravity.END);
-          TextView gear = circle("⚙", false);
-          gear.setOnClickListener(v -> { close(); onSettings.run(); });
+          LinearLayout top = new LinearLayout(a); top.setGravity(Gravity.END);
+          TextView gear = circle("⚙", false); gear.setOnClickListener(v -> { close(); onSettings.run(); });
           top.addView(gear, new LinearLayout.LayoutParams(dp(44), dp(44)));
-          col.addView(top, new LinearLayout.LayoutParams(-1, -2));
-          LinearLayout pills = new LinearLayout(a);
+          col.addView(top, new LinearLayout.LayoutParams(-1, -2)); LinearLayout pills = new LinearLayout(a);
           LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(0, -2, 1f);
           pl.setMargins(dp(4), dp(12), dp(4), dp(4));
           pills.addView(pill("📶", "Wi-Fi", Settings.ACTION_WIFI_SETTINGS), pl);
           pills.addView(pill("🔵", "Bluetooth", Settings.ACTION_BLUETOOTH_SETTINGS), pl);
-          col.addView(pills, new LinearLayout.LayoutParams(-1, -2));
-          LinearLayout mid = new LinearLayout(a);
-          LinearLayout card = new LinearLayout(a);
-          card.setOrientation(LinearLayout.VERTICAL);
+          col.addView(pills, new LinearLayout.LayoutParams(-1, -2)); LinearLayout mid = new LinearLayout(a);
+          LinearLayout card = new LinearLayout(a); card.setOrientation(LinearLayout.VERTICAL);
           card.setBackground(round(Color.argb(60, 255, 255, 255), dp(30)));
-          card.setPadding(dp(18), dp(18), dp(18), dp(14));
-          TextView mt = new TextView(a);
-          mt.setText("♪ Musiqi");
-          mt.setTextColor(Color.WHITE);
-          mt.setTextSize(18);
-          mt.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-          card.addView(mt);
-          TextView ms = new TextView(a);
-          ms.setText("Oxudan tətbiqi idarə et");
-          ms.setTextColor(Color.argb(190, 255, 255, 255));
-          ms.setTextSize(13);
-          card.addView(ms);
-          LinearLayout btns = new LinearLayout(a);
-          btns.setGravity(Gravity.CENTER);
+          card.setPadding(dp(18), dp(18), dp(18), dp(14)); TextView mt = new TextView(a);
+          mt.setText("♪ Musiqi"); mt.setTextColor(Color.WHITE); mt.setTextSize(18);
+          mt.setTypeface(android.graphics.Typeface.DEFAULT_BOLD); card.addView(mt);
+          TextView ms = new TextView(a); ms.setText("Oxudan tətbiqi idarə et");
+          ms.setTextColor(Color.argb(190, 255, 255, 255)); ms.setTextSize(13); card.addView(ms);
+          LinearLayout btns = new LinearLayout(a); btns.setGravity(Gravity.CENTER);
           btns.addView(mediaBtn("⏮", KeyEvent.KEYCODE_MEDIA_PREVIOUS));
           btns.addView(mediaBtn("⏯", KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE));
           btns.addView(mediaBtn("⏭", KeyEvent.KEYCODE_MEDIA_NEXT));
-          LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, 0, 1f);
-          card.addView(btns, bl);
+          LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, 0, 1f); card.addView(btns, bl);
           LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(0, dp(190), 2f);
-          cl.setMargins(dp(4), dp(8), dp(4), dp(8));
-          mid.addView(card, cl);
-          float b = 0.5f;
+          cl.setMargins(dp(4), dp(8), dp(4), dp(8)); mid.addView(card, cl); float b = 0.5f;
           try { b = Settings.System.getInt(a.getContentResolver(), Settings.System.SCREEN_BRIGHTNESS) / 255f; } catch (Exception e) { }
           VSlider bright = new VSlider(a, "☀", b, v -> {
           WindowManager.LayoutParams lp = act.getWindow().getAttributes();
-          lp.screenBrightness = Math.max(0.02f, v);
-          act.getWindow().setAttributes(lp);
-          });
+          lp.screenBrightness = Math.max(0.02f, v); act.getWindow().setAttributes(lp); });
           int max = Math.max(1, am.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
           VSlider vol = new VSlider(a, "🔊", am.getStreamVolume(AudioManager.STREAM_MUSIC) / (float) max, v ->
           am.setStreamVolume(AudioManager.STREAM_MUSIC, Math.round(v * max), 0));
           LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(0, dp(190), 1f);
-          sl.setMargins(dp(4), dp(8), dp(4), dp(8));
-          mid.addView(bright, sl);
-          mid.addView(vol, sl);
-          col.addView(mid, new LinearLayout.LayoutParams(-1, -2));
-          tTorch = tile("🔦", "Fənər", false, () -> {
-          if (camId == null || cm == null) return;
-          try {
-          torch = !torch;
-          cm.setTorchMode(camId, torch);
-          setOn((TextView) tTorch.getChildAt(0), torch);
-          } catch (Exception e) { torch = !torch; }
-          });
-          tSound = tile("🔔", "Səs", true, () -> {
-          try {
+          sl.setMargins(dp(4), dp(8), dp(4), dp(8)); mid.addView(bright, sl); mid.addView(vol, sl);
+          col.addView(mid, new LinearLayout.LayoutParams(-1, -2)); tTorch = tile("🔦", "Fənər", false, () -> {
+          if (camId == null || cm == null) return; try { torch = !torch; cm.setTorchMode(camId, torch);
+          setOn((TextView) tTorch.getChildAt(0), torch); } catch (Exception e) { torch = !torch; } });
+          tSound = tile("🔔", "Səs", true, () -> { try {
           boolean n = am.getRingerMode() == AudioManager.RINGER_MODE_NORMAL;
           am.setRingerMode(n ? AudioManager.RINGER_MODE_VIBRATE : AudioManager.RINGER_MODE_NORMAL);
-          soundState();
-          } catch (Exception e) { }
-          });
-          tRot = tile("🔄", "Rotasiya", true, () -> {
-          rotOn = !rotOn;
+          soundState(); } catch (Exception e) { } }); tRot = tile("🔄", "Rotasiya", true, () -> { rotOn = !rotOn;
           act.setRequestedOrientation(rotOn ? ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED : ActivityInfo.SCREEN_ORIENTATION_LOCKED);
-          setOn((TextView) tRot.getChildAt(0), rotOn);
-          });
-          LinearLayout row1 = new LinearLayout(a);
-          row1.addView(tTorch, tileLp());
-          row1.addView(tSound, tileLp());
-          row1.addView(tRot, tileLp());
+          setOn((TextView) tRot.getChildAt(0), rotOn); }); LinearLayout row1 = new LinearLayout(a);
+          row1.addView(tTorch, tileLp()); row1.addView(tSound, tileLp()); row1.addView(tRot, tileLp());
           row1.addView(go("✈", "Təyyarə", Settings.ACTION_AIRPLANE_MODE_SETTINGS), tileLp());
-          col.addView(row1, new LinearLayout.LayoutParams(-1, -2));
-          LinearLayout row2 = new LinearLayout(a);
+          col.addView(row1, new LinearLayout.LayoutParams(-1, -2)); LinearLayout row2 = new LinearLayout(a);
           row2.addView(go("↕", "Mobil data", Settings.ACTION_WIRELESS_SETTINGS), tileLp());
           row2.addView(go("📍", "Məkan", Settings.ACTION_LOCATION_SOURCE_SETTINGS), tileLp());
           row2.addView(go("◐", "Qaranlıq", Settings.ACTION_DISPLAY_SETTINGS), tileLp());
           row2.addView(go("🌙", "Narahat etmə", "android.settings.ZEN_MODE_PRIORITY_SETTINGS"), tileLp());
-          col.addView(row2, new LinearLayout.LayoutParams(-1, -2));
-          TextView handle = new TextView(a);
-          handle.setText("⌄");
-          handle.setTextColor(Color.WHITE);
-          handle.setTextSize(26);
-          handle.setGravity(Gravity.CENTER);
-          handle.setOnClickListener(v -> close());
-          col.addView(handle, new LinearLayout.LayoutParams(-1, dp(48)));
-          soundState();
-          }
+          col.addView(row2, new LinearLayout.LayoutParams(-1, -2)); TextView handle = new TextView(a);
+          handle.setText("⌄"); handle.setTextColor(Color.WHITE); handle.setTextSize(26);
+          handle.setGravity(Gravity.CENTER); handle.setOnClickListener(v -> close());
+          col.addView(handle, new LinearLayout.LayoutParams(-1, dp(48))); soundState(); }
           private LinearLayout.LayoutParams tileLp() { return new LinearLayout.LayoutParams(0, -2, 1f); }
-          private boolean swipe(MotionEvent e) {
-          if (e.getAction() == MotionEvent.ACTION_DOWN) dy0 = e.getY();
-          else if (e.getAction() == MotionEvent.ACTION_UP && dy0 - e.getY() > dp(80)) close();
-          return false;
-          }
-          private TextView circle(String emoji, boolean on) {
-          TextView c = new TextView(act);
-          c.setText(emoji);
-          c.setTextSize(22);
-          c.setGravity(Gravity.CENTER);
-          setOn(c, on);
-          return c;
-          }
+          private boolean swipe(MotionEvent e) { if (e.getAction() == MotionEvent.ACTION_DOWN) dy0 = e.getY();
+          else if (e.getAction() == MotionEvent.ACTION_UP && dy0 - e.getY() > dp(80)) close(); return false; }
+          private TextView circle(String emoji, boolean on) { TextView c = new TextView(act); c.setText(emoji);
+          c.setTextSize(22); c.setGravity(Gravity.CENTER); setOn(c, on); return c; }
           private void setOn(TextView c, boolean on) {
           c.setBackground(oval(on ? Color.WHITE : Color.argb(70, 255, 255, 255)));
-          c.setTextColor(on ? Color.parseColor("#1E88E5") : Color.WHITE);
-          }
-          private void soundState() {
+          c.setTextColor(on ? Color.parseColor("#1E88E5") : Color.WHITE); } private void soundState() {
           boolean n = am.getRingerMode() == AudioManager.RINGER_MODE_NORMAL;
-          TextView c = (TextView) tSound.getChildAt(0);
-          c.setText(n ? "🔔" : "📳");
-          setOn(c, n);
-          }
+          TextView c = (TextView) tSound.getChildAt(0); c.setText(n ? "🔔" : "📳"); setOn(c, n); }
           private LinearLayout pill(String icon, String text, String action) {
-          LinearLayout p = new LinearLayout(act);
-          p.setGravity(Gravity.CENTER_VERTICAL);
+          LinearLayout p = new LinearLayout(act); p.setGravity(Gravity.CENTER_VERTICAL);
           p.setBackground(round(Color.argb(60, 255, 255, 255), dp(40)));
           p.setPadding(dp(10), dp(10), dp(18), dp(10));
           p.addView(circle(icon, false), new LinearLayout.LayoutParams(dp(46), dp(46)));
-          TextView tv = new TextView(act);
-          tv.setText(text);
-          tv.setTextColor(Color.WHITE);
-          tv.setTextSize(16);
-          tv.setPadding(dp(12), 0, 0, 0);
-          p.addView(tv);
-          p.setOnClickListener(v -> start(action));
-          return p;
-          }
-          private TextView mediaBtn(String s, int code) {
-          TextView t = new TextView(act);
-          t.setText(s);
-          t.setTextColor(Color.WHITE);
-          t.setTextSize(26);
-          t.setGravity(Gravity.CENTER);
-          t.setPadding(dp(14), dp(6), dp(14), dp(6));
-          t.setOnClickListener(v -> {
+          TextView tv = new TextView(act); tv.setText(text); tv.setTextColor(Color.WHITE); tv.setTextSize(16);
+          tv.setPadding(dp(12), 0, 0, 0); p.addView(tv); p.setOnClickListener(v -> start(action)); return p; }
+          private TextView mediaBtn(String s, int code) { TextView t = new TextView(act); t.setText(s);
+          t.setTextColor(Color.WHITE); t.setTextSize(26); t.setGravity(Gravity.CENTER);
+          t.setPadding(dp(14), dp(6), dp(14), dp(6)); t.setOnClickListener(v -> {
           am.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, code));
-          am.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, code));
-          });
-          return t;
-          }
+          am.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, code)); }); return t; }
           private LinearLayout tile(String emoji, String label, boolean on, Runnable r) {
-          LinearLayout t = new LinearLayout(act);
-          t.setOrientation(LinearLayout.VERTICAL);
-          t.setGravity(Gravity.CENTER_HORIZONTAL);
-          t.setPadding(0, dp(8), 0, dp(8));
+          LinearLayout t = new LinearLayout(act); t.setOrientation(LinearLayout.VERTICAL);
+          t.setGravity(Gravity.CENTER_HORIZONTAL); t.setPadding(0, dp(8), 0, dp(8));
           t.addView(circle(emoji, on), new LinearLayout.LayoutParams(dp(62), dp(62)));
-          TextView l = new TextView(act);
-          l.setText(label);
-          l.setTextColor(Color.WHITE);
-          l.setTextSize(12);
-          l.setGravity(Gravity.CENTER);
-          l.setPadding(0, dp(6), 0, 0);
-          t.addView(l, new LinearLayout.LayoutParams(-2, -2));
-          t.setOnClickListener(v -> r.run());
-          return t;
-          }
+          TextView l = new TextView(act); l.setText(label); l.setTextColor(Color.WHITE); l.setTextSize(12);
+          l.setGravity(Gravity.CENTER); l.setPadding(0, dp(6), 0, 0);
+          t.addView(l, new LinearLayout.LayoutParams(-2, -2)); t.setOnClickListener(v -> r.run()); return t; }
           private LinearLayout go(String emoji, String label, String action) {
-          return tile(emoji, label, false, () -> start(action));
-          }
-          private void start(String action) {
-          try {
-          act.startActivity(new Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-          close();
-          } catch (Exception e) {
-          try {
+          return tile(emoji, label, false, () -> start(action)); } private void start(String action) { try {
+          act.startActivity(new Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); close();
+          } catch (Exception e) { try {
           act.startActivity(new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-          close();
-          } catch (Exception e2) { }
-          }
-          }
-          public View getView() { return root; }
-          public boolean isOpen() { return open; }
-          public void open() {
-          if (open) return;
-          open = true;
-          root.setVisibility(View.VISIBLE);
-          root.setAlpha(0f);
-          col.setTranslationY(-dp(80));
-          root.animate().alpha(1f).setDuration(200);
-          col.animate().translationY(0f).setDuration(250);
-          }
-          public void close() {
-          if (!open) return;
-          open = false;
+          close(); } catch (Exception e2) { } } } public View getView() { return root; }
+          public boolean isOpen() { return open; } public void open() { if (open) return; open = true;
+          root.setVisibility(View.VISIBLE); root.setAlpha(0f); col.setTranslationY(-dp(80));
+          root.animate().alpha(1f).setDuration(200); col.animate().translationY(0f).setDuration(250); }
+          public void close() { if (!open) return; open = false;
           root.animate().alpha(0f).setDuration(180).withEndAction(() -> {
-          if (!open) root.setVisibility(View.GONE);
-          });
-          }
-          public void closeNow() {
-          open = false;
-          root.animate().cancel();
-          root.setVisibility(View.GONE);
-          }
-          }
+          if (!open) root.setVisibility(View.GONE); }); } public void closeNow() { open = false;
+          root.animate().cancel(); root.setVisibility(View.GONE); } }
           EOF
           cat > app/src/main/java/az/fars/launcher/BigClock.java <<'EOF'
-          package az.fars.launcher;
-          import android.content.Context;
-          import android.graphics.Canvas;
-          import android.graphics.Color;
-          import android.graphics.LinearGradient;
-          import android.graphics.Matrix;
-          import android.graphics.Paint;
-          import android.graphics.Path;
-          import android.graphics.RectF;
-          import android.graphics.Shader;
-          import android.graphics.Typeface;
-          import android.view.View;
-          import java.text.SimpleDateFormat;
-          import java.util.Date;
-          import java.util.Locale;
-          public class BigClock extends View {
-          private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+          package az.fars.launcher; import android.content.Context; import android.graphics.Canvas;
+          import android.graphics.Color; import android.graphics.LinearGradient; import android.graphics.Matrix;
+          import android.graphics.Paint; import android.graphics.Path; import android.graphics.RectF;
+          import android.graphics.Shader; import android.graphics.Typeface; import android.view.View;
+          import java.text.SimpleDateFormat; import java.util.Date; import java.util.Locale;
+          public class BigClock extends View { private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
           private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
-          private final Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
-          private final Path src = new Path();
-          private final Path out = new Path();
-          private final Matrix m = new Matrix();
-          private final RectF b = new RectF();
-          private int color = Color.WHITE;
-          private float widthFrac = 0.8f, stretch = 2.4f;
-          private boolean glass = true;
-          private String text = "";
-          private float outW = 0f, outH = 0f;
-          private final Runnable tick = new Runnable() {
-          @Override public void run() {
-          update();
-          postDelayed(this, 1000);
-          }
-          };
-          public BigClock(Context c) {
-          super(c);
-          fill.setStyle(Paint.Style.FILL);
-          stroke.setStyle(Paint.Style.STROKE);
-          stroke.setStrokeJoin(Paint.Join.ROUND);
-          tp.setTypeface(Typeface.create("sans-serif-black", Typeface.NORMAL));
-          update();
-          }
+          private final Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG); private final Path src = new Path();
+          private final Path out = new Path(); private final Matrix m = new Matrix();
+          private final RectF b = new RectF(); private int color = Color.WHITE;
+          private float widthFrac = 0.8f, stretch = 2.4f; private boolean glass = true;
+          private String text = ""; private float outW = 0f, outH = 0f;
+          private final Runnable tick = new Runnable() { @Override public void run() { update();
+          postDelayed(this, 1000); } }; public BigClock(Context c) { super(c); fill.setStyle(Paint.Style.FILL);
+          stroke.setStyle(Paint.Style.STROKE); stroke.setStrokeJoin(Paint.Join.ROUND);
+          tp.setTypeface(Typeface.create("sans-serif-black", Typeface.NORMAL)); update(); }
           public void configure(int color, float widthFrac, float stretch, boolean glass, Typeface tf) {
-          this.color = color;
-          this.widthFrac = widthFrac;
-          this.stretch = stretch;
-          this.glass = glass;
-          tp.setTypeface(tf);
-          requestLayout();
-          invalidate();
-          }
-          private void update() {
+          this.color = color; this.widthFrac = widthFrac; this.stretch = stretch; this.glass = glass;
+          tp.setTypeface(tf); requestLayout(); invalidate(); } private void update() {
           String t = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date());
-          if (!t.equals(text)) {
-          text = t;
-          requestLayout();
-          invalidate();
-          }
-          }
-          @Override protected void onAttachedToWindow() {
-          super.onAttachedToWindow();
-          update();
-          removeCallbacks(tick);
-          postDelayed(tick, 1000);
-          }
-          @Override protected void onDetachedFromWindow() {
-          super.onDetachedFromWindow();
-          removeCallbacks(tick);
-          }
+          if (!t.equals(text)) { text = t; requestLayout(); invalidate(); } }
+          @Override protected void onAttachedToWindow() { super.onAttachedToWindow(); update();
+          removeCallbacks(tick); postDelayed(tick, 1000); } @Override protected void onDetachedFromWindow() {
+          super.onDetachedFromWindow(); removeCallbacks(tick); }
           private int alpha(int a) { return (color & 0x00FFFFFF) | (a << 24); }
           private float pad() { return getResources().getDisplayMetrics().density * 12f; }
-          private void build(int w) {
-          out.reset();
-          outW = 0f;
-          outH = 0f;
-          if (text.isEmpty() || w <= 0) return;
-          tp.setTextSize(200f);
-          src.reset();
-          tp.getTextPath(text, 0, text.length(), 0f, 0f, src);
-          src.computeBounds(b, true);
-          if (b.width() <= 0f || b.height() <= 0f) return;
-          float sx = (w * widthFrac) / b.width();
-          float sy = sx * stretch;
-          m.reset();
-          m.postTranslate(-b.left, -b.top);
-          m.postScale(sx, sy);
-          src.transform(m, out);
-          outW = b.width() * sx;
-          outH = b.height() * sy;
-          }
-          @Override protected void onMeasure(int ws, int hs) {
-          int w = MeasureSpec.getSize(ws);
-          build(w);
-          setMeasuredDimension(w, (int) (outH + pad() * 2f));
-          }
-          @Override protected void onDraw(Canvas c) {
-          if (outW <= 0f) return;
-          c.save();
-          c.translate((getWidth() - outW) / 2f, pad());
-          if (glass) {
+          private void build(int w) { out.reset(); outW = 0f; outH = 0f; if (text.isEmpty() || w <= 0) return;
+          tp.setTextSize(200f); src.reset(); tp.getTextPath(text, 0, text.length(), 0f, 0f, src);
+          src.computeBounds(b, true); if (b.width() <= 0f || b.height() <= 0f) return;
+          float sx = (w * widthFrac) / b.width(); float sy = sx * stretch; m.reset();
+          m.postTranslate(-b.left, -b.top); m.postScale(sx, sy); src.transform(m, out); outW = b.width() * sx;
+          outH = b.height() * sy; } @Override protected void onMeasure(int ws, int hs) {
+          int w = MeasureSpec.getSize(ws); build(w); setMeasuredDimension(w, (int) (outH + pad() * 2f)); }
+          @Override protected void onDraw(Canvas c) { if (outW <= 0f) return; c.save();
+          c.translate((getWidth() - outW) / 2f, pad()); if (glass) {
           fill.setShader(new LinearGradient(0f, 0f, 0f, outH, alpha(225), alpha(70), Shader.TileMode.CLAMP));
-          c.drawPath(out, fill);
-          stroke.setColor(alpha(235));
-          stroke.setStrokeWidth(getResources().getDisplayMetrics().density * 2.5f);
-          c.drawPath(out, stroke);
-          } else {
-          fill.setShader(null);
-          fill.setColor(color);
-          c.drawPath(out, fill);
-          }
-          c.restore();
-          }
-          }
+          c.drawPath(out, fill); stroke.setColor(alpha(235));
+          stroke.setStrokeWidth(getResources().getDisplayMetrics().density * 2.5f); c.drawPath(out, stroke);
+          } else { fill.setShader(null); fill.setColor(color); c.drawPath(out, fill); } c.restore(); } }
           EOF
           cat > app/src/main/java/az/fars/launcher/DynamicIsland.java <<'EOF'
-          package az.fars.launcher;
-          import android.app.Notification;
-          import android.animation.ValueAnimator;
-          import android.content.BroadcastReceiver;
-          import android.content.ComponentName;
-          import android.content.Context;
-          import android.content.Intent;
-          import android.content.IntentFilter;
-          import android.content.SharedPreferences;
-          import android.content.pm.PackageManager;
-          import android.graphics.Color;
-          import android.graphics.Typeface;
-          import android.graphics.drawable.GradientDrawable;
-          import android.hardware.camera2.CameraManager;
-          import android.media.MediaMetadata;
-          import android.media.session.MediaController;
-          import android.media.session.MediaSessionManager;
-          import android.media.session.PlaybackState;
-          import android.os.BatteryManager;
-          import android.os.Handler;
-          import android.os.Looper;
-          import android.service.notification.StatusBarNotification;
-          import android.text.TextUtils;
-          import android.view.Gravity;
-          import android.view.View;
-          import android.view.animation.OvershootInterpolator;
-          import android.widget.FrameLayout;
-          import android.widget.LinearLayout;
-          import android.widget.TextView;
-          import java.util.ArrayList;
-          import java.util.List;
-          public class DynamicIsland {
-          private final Context ctx;
-          private final SharedPreferences sp;
-          private final Handler h = new Handler(Looper.getMainLooper());
-          private final LinearLayout pill;
-          private final TextView icon, title, sub, right, bPrev, bPlay, bNext;
-          private final LinearLayout col;
-          private final int cw, ch, ew, eh;
+          package az.fars.launcher; import android.app.Notification; import android.animation.ValueAnimator;
+          import android.content.BroadcastReceiver; import android.content.ComponentName;
+          import android.content.Context; import android.content.Intent; import android.content.IntentFilter;
+          import android.content.SharedPreferences; import android.content.pm.PackageManager;
+          import android.graphics.Color; import android.graphics.Typeface;
+          import android.graphics.drawable.GradientDrawable; import android.hardware.camera2.CameraManager;
+          import android.media.MediaMetadata; import android.media.session.MediaController;
+          import android.media.session.MediaSessionManager; import android.media.session.PlaybackState;
+          import android.os.BatteryManager; import android.os.Handler; import android.os.Looper;
+          import android.service.notification.StatusBarNotification; import android.text.TextUtils;
+          import android.view.Gravity; import android.view.View;
+          import android.view.animation.OvershootInterpolator; import android.widget.FrameLayout;
+          import android.widget.LinearLayout; import android.widget.TextView; import java.util.ArrayList;
+          import java.util.List; public class DynamicIsland { private final Context ctx;
+          private final SharedPreferences sp; private final Handler h = new Handler(Looper.getMainLooper());
+          private final LinearLayout pill; private final TextView icon, title, sub, right, bPrev, bPlay, bNext;
+          private final LinearLayout col; private final int cw, ch, ew, eh;
           private boolean shown = false, expanded = false, transientOn = false;
           private boolean torchOn = false, musicPlaying = false;
-          private String lastTrack = "", musicTitle = "", musicArtist = "";
-          private MediaController mc;
+          private String lastTrack = "", musicTitle = "", musicArtist = ""; private MediaController mc;
           private final List<MediaController> ctrls = new ArrayList<>();
-          private final List<MediaController.Callback> cbs = new ArrayList<>();
-          private MediaSessionManager msm;
-          private ComponentName listener;
-          private ValueAnimator sizeAnim;
+          private final List<MediaController.Callback> cbs = new ArrayList<>(); private MediaSessionManager msm;
+          private ComponentName listener; private ValueAnimator sizeAnim;
           private Runnable endTransient = new Runnable() { @Override public void run() { transientOn = false; refresh(); } };
           private int dp(int v) { return (int) (v * ctx.getResources().getDisplayMetrics().density); }
-          private TextView tv(String s, int size, int color, boolean bold) {
-          TextView t = new TextView(ctx);
-          t.setText(s);
-          t.setTextSize(size);
-          t.setTextColor(color);
-          if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
-          t.setSingleLine(true);
-          t.setEllipsize(TextUtils.TruncateAt.END);
-          return t;
-          }
-          public DynamicIsland(Context c) {
-          ctx = c;
+          private TextView tv(String s, int size, int color, boolean bold) { TextView t = new TextView(ctx);
+          t.setText(s); t.setTextSize(size); t.setTextColor(color);
+          if (bold) t.setTypeface(Typeface.DEFAULT_BOLD); t.setSingleLine(true);
+          t.setEllipsize(TextUtils.TruncateAt.END); return t; } public DynamicIsland(Context c) { ctx = c;
           sp = c.getSharedPreferences("fars", Context.MODE_PRIVATE);
-          int sw = c.getResources().getDisplayMetrics().widthPixels;
-          cw = dp(126); ch = dp(36);
-          ew = Math.min(sw - dp(24), dp(360)); eh = dp(76);
-          pill = new LinearLayout(c);
-          pill.setOrientation(LinearLayout.HORIZONTAL);
-          pill.setGravity(Gravity.CENTER_VERTICAL);
-          pill.setPadding(dp(14), 0, dp(14), 0);
-          GradientDrawable bg = new GradientDrawable();
-          bg.setColor(Color.BLACK);
-          bg.setCornerRadius(dp(40));
-          pill.setBackground(bg);
-          pill.setElevation(dp(8));
-          pill.setVisibility(View.GONE);
-          icon = tv("", 20, Color.WHITE, false);
-          pill.addView(icon);
-          col = new LinearLayout(c);
-          col.setOrientation(LinearLayout.VERTICAL);
-          col.setPadding(dp(12), 0, dp(8), 0);
-          title = tv("", 15, Color.WHITE, true);
-          sub = tv("", 13, Color.argb(180, 255, 255, 255), false);
-          col.addView(title);
-          col.addView(sub);
-          pill.addView(col, new LinearLayout.LayoutParams(0, -2, 1f));
-          right = tv("", 14, Color.WHITE, true);
-          LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-2, -2);
-          rl.leftMargin = dp(8);
-          View spacer = new View(c);
-          pill.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
-          pill.addView(right, rl);
-          bPrev = tv("⏮", 20, Color.WHITE, false);
-          bPlay = tv("⏯", 20, Color.WHITE, false);
-          bNext = tv("⏭", 20, Color.WHITE, false);
-          for (TextView b : new TextView[]{bPrev, bPlay, bNext}) {
-          b.setPadding(dp(6), dp(6), dp(6), dp(6));
-          b.setVisibility(View.GONE);
-          pill.addView(b);
-          }
+          int sw = c.getResources().getDisplayMetrics().widthPixels; cw = dp(126); ch = dp(36);
+          ew = Math.min(sw - dp(24), dp(360)); eh = dp(76); pill = new LinearLayout(c);
+          pill.setOrientation(LinearLayout.HORIZONTAL); pill.setGravity(Gravity.CENTER_VERTICAL);
+          pill.setPadding(dp(14), 0, dp(14), 0); GradientDrawable bg = new GradientDrawable();
+          bg.setColor(Color.BLACK); bg.setCornerRadius(dp(40)); pill.setBackground(bg);
+          pill.setElevation(dp(8)); pill.setVisibility(View.GONE); icon = tv("", 20, Color.WHITE, false);
+          pill.addView(icon); col = new LinearLayout(c); col.setOrientation(LinearLayout.VERTICAL);
+          col.setPadding(dp(12), 0, dp(8), 0); title = tv("", 15, Color.WHITE, true);
+          sub = tv("", 13, Color.argb(180, 255, 255, 255), false); col.addView(title); col.addView(sub);
+          pill.addView(col, new LinearLayout.LayoutParams(0, -2, 1f)); right = tv("", 14, Color.WHITE, true);
+          LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-2, -2); rl.leftMargin = dp(8);
+          View spacer = new View(c); pill.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
+          pill.addView(right, rl); bPrev = tv("⏮", 20, Color.WHITE, false);
+          bPlay = tv("⏯", 20, Color.WHITE, false); bNext = tv("⏭", 20, Color.WHITE, false);
+          for (TextView b : new TextView[]{bPrev, bPlay, bNext}) { b.setPadding(dp(6), dp(6), dp(6), dp(6));
+          b.setVisibility(View.GONE); pill.addView(b); }
           bPrev.setOnClickListener(v -> { if (mc != null) mc.getTransportControls().skipToPrevious(); });
           bNext.setOnClickListener(v -> { if (mc != null) mc.getTransportControls().skipToNext(); });
-          bPlay.setOnClickListener(v -> {
-          if (mc == null) return;
-          if (musicPlaying) mc.getTransportControls().pause(); else mc.getTransportControls().play();
-          });
+          bPlay.setOnClickListener(v -> { if (mc == null) return;
+          if (musicPlaying) mc.getTransportControls().pause(); else mc.getTransportControls().play(); });
           pill.setOnClickListener(v -> {
           if (!expanded && (musicPlaying || !musicTitle.isEmpty())) showTransient("🎵", musicTitle, musicArtist, true, 5000);
           });
           FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(cw, ch, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-          int sb = 0;
-          int rid = c.getResources().getIdentifier("status_bar_height", "dimen", "android");
+          int sb = 0; int rid = c.getResources().getIdentifier("status_bar_height", "dimen", "android");
           if (rid > 0) sb = c.getResources().getDimensionPixelSize(rid);
-          lp.topMargin = Math.max(dp(4), (sb - ch) / 2);
-          pill.setLayoutParams(lp);
-          }
+          lp.topMargin = Math.max(dp(4), (sb - ch) / 2); pill.setLayoutParams(lp); }
           public View getView() { return pill; }
           private boolean enabled() { return !sp.getString("island", "on").equals("off"); }
-          public void onSettingChanged() { if (!enabled()) hideNow(); else refresh(); }
-          public void start() {
-          try {
-          CameraManager cm = (CameraManager) ctx.getSystemService(Context.CAMERA_SERVICE);
+          public void onSettingChanged() { if (!enabled()) hideNow(); else refresh(); } public void start() {
+          try { CameraManager cm = (CameraManager) ctx.getSystemService(Context.CAMERA_SERVICE);
           cm.registerTorchCallback(new CameraManager.TorchCallback() {
-          @Override public void onTorchModeChanged(String id, boolean on) {
-          if (on == torchOn) return;
-          torchOn = on;
-          if (on) showTransient("🔦", "Fənər", "Açıqdır", false, 2200);
-          else showTransient("🔦", "Fənər", "Söndürüldü", false, 1500);
-          }
-          }, h);
-          } catch (Exception e) { }
-          IntentFilter f = new IntentFilter(Intent.ACTION_POWER_CONNECTED);
-          ctx.registerReceiver(power, f);
+          @Override public void onTorchModeChanged(String id, boolean on) { if (on == torchOn) return;
+          torchOn = on; if (on) showTransient("🔦", "Fənər", "Açıqdır", false, 2200);
+          else showTransient("🔦", "Fənər", "Söndürüldü", false, 1500); } }, h); } catch (Exception e) { }
+          IntentFilter f = new IntentFilter(Intent.ACTION_POWER_CONNECTED); ctx.registerReceiver(power, f);
           listener = new ComponentName(ctx, FarsNotifService.class);
           msm = (MediaSessionManager) ctx.getSystemService(Context.MEDIA_SESSION_SERVICE);
-          onListenerConnected();
-          refresh();
-          }
-          public void stop() {
-          try { ctx.unregisterReceiver(power); } catch (Exception e) { }
-          clearCtrls();
-          h.removeCallbacksAndMessages(null);
-          }
+          onListenerConnected(); refresh(); } public void stop() {
+          try { ctx.unregisterReceiver(power); } catch (Exception e) { } clearCtrls();
+          h.removeCallbacksAndMessages(null); }
           private final BroadcastReceiver power = new BroadcastReceiver() {
           @Override public void onReceive(Context c, Intent i) {
-          Intent b = c.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
-          int lvl = -1;
+          Intent b = c.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED)); int lvl = -1;
           if (b != null) {
           int l = b.getIntExtra(BatteryManager.EXTRA_LEVEL, -1), s = b.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
-          if (l >= 0 && s > 0) lvl = l * 100 / s;
-          }
-          showTransient("⚡", "Şarj olunur", lvl >= 0 ? lvl + "%" : "", false, 2500);
-          }
-          };
-          public void onListenerConnected() {
-          h.post(() -> {
-          try {
+          if (l >= 0 && s > 0) lvl = l * 100 / s; }
+          showTransient("⚡", "Şarj olunur", lvl >= 0 ? lvl + "%" : "", false, 2500); } };
+          public void onListenerConnected() { h.post(() -> { try {
           msm.addOnActiveSessionsChangedListener(list -> bindSessions(list), listener, h);
-          bindSessions(msm.getActiveSessions(listener));
-          } catch (SecurityException e) { }
-          });
-          }
-          private void clearCtrls() {
-          for (int i = 0; i < ctrls.size(); i++) {
-          try { ctrls.get(i).unregisterCallback(cbs.get(i)); } catch (Exception e) { }
-          }
-          ctrls.clear();
-          cbs.clear();
-          }
-          private void bindSessions(List<MediaController> list) {
-          clearCtrls();
-          if (list != null) {
-          for (MediaController c : list) {
+          bindSessions(msm.getActiveSessions(listener)); } catch (SecurityException e) { } }); }
+          private void clearCtrls() { for (int i = 0; i < ctrls.size(); i++) {
+          try { ctrls.get(i).unregisterCallback(cbs.get(i)); } catch (Exception e) { } } ctrls.clear();
+          cbs.clear(); } private void bindSessions(List<MediaController> list) { clearCtrls();
+          if (list != null) { for (MediaController c : list) {
           MediaController.Callback cb = new MediaController.Callback() {
           @Override public void onPlaybackStateChanged(PlaybackState s) { evalMusic(); }
-          @Override public void onMetadataChanged(MediaMetadata m) { evalMusic(); }
-          };
-          c.registerCallback(cb, h);
-          ctrls.add(c);
-          cbs.add(cb);
-          }
-          }
-          evalMusic();
-          }
-          private void evalMusic() {
-          MediaController pick = null;
-          for (MediaController c : ctrls) {
-          PlaybackState s = c.getPlaybackState();
-          if (s != null && s.getState() == PlaybackState.STATE_PLAYING) { pick = c; break; }
-          }
-          boolean was = musicPlaying;
-          musicPlaying = pick != null;
-          MediaController src = pick != null ? pick : (ctrls.isEmpty() ? null : ctrls.get(0));
-          mc = src;
-          if (src != null) {
-          MediaMetadata m = src.getMetadata();
-          if (m != null) {
+          @Override public void onMetadataChanged(MediaMetadata m) { evalMusic(); } };
+          c.registerCallback(cb, h); ctrls.add(c); cbs.add(cb); } } evalMusic(); } private void evalMusic() {
+          MediaController pick = null; for (MediaController c : ctrls) { PlaybackState s = c.getPlaybackState();
+          if (s != null && s.getState() == PlaybackState.STATE_PLAYING) { pick = c; break; } }
+          boolean was = musicPlaying; musicPlaying = pick != null;
+          MediaController src = pick != null ? pick : (ctrls.isEmpty() ? null : ctrls.get(0)); mc = src;
+          if (src != null) { MediaMetadata m = src.getMetadata(); if (m != null) {
           CharSequence t = m.getText(MediaMetadata.METADATA_KEY_TITLE);
           CharSequence a = m.getText(MediaMetadata.METADATA_KEY_ARTIST);
-          musicTitle = t != null ? t.toString() : "Mahnı";
-          musicArtist = a != null ? a.toString() : "";
-          }
-          }
-          String key = musicTitle + "|" + musicArtist;
-          if (musicPlaying && (!was || !key.equals(lastTrack))) {
-          lastTrack = key;
-          showTransient("🎵", musicTitle, musicArtist, true, 3500);
-          } else {
-          if (!musicPlaying) lastTrack = "";
-          refresh();
-          }
-          }
-          public void onNotification(StatusBarNotification sbn) {
-          h.post(() -> {
-          if (!enabled()) return;
+          musicTitle = t != null ? t.toString() : "Mahnı"; musicArtist = a != null ? a.toString() : ""; } }
+          String key = musicTitle + "|" + musicArtist; if (musicPlaying && (!was || !key.equals(lastTrack))) {
+          lastTrack = key; showTransient("🎵", musicTitle, musicArtist, true, 3500); } else {
+          if (!musicPlaying) lastTrack = ""; refresh(); } }
+          public void onNotification(StatusBarNotification sbn) { h.post(() -> { if (!enabled()) return;
           Notification n = sbn.getNotification();
           if (n == null || sbn.getPackageName().equals(ctx.getPackageName())) return;
           if ((n.flags & Notification.FLAG_GROUP_SUMMARY) != 0 || sbn.isOngoing()) return;
@@ -1713,190 +873,77 @@ jobs:
           if (Notification.CATEGORY_TRANSPORT.equals(cat) || Notification.CATEGORY_SERVICE.equals(cat)
           || Notification.CATEGORY_PROGRESS.equals(cat) || Notification.CATEGORY_SYSTEM.equals(cat)) return;
           CharSequence t = n.extras.getCharSequence(Notification.EXTRA_TITLE);
-          CharSequence x = n.extras.getCharSequence(Notification.EXTRA_TEXT);
-          String app = "";
-          try {
+          CharSequence x = n.extras.getCharSequence(Notification.EXTRA_TEXT); String app = ""; try {
           PackageManager pm = ctx.getPackageManager();
           app = pm.getApplicationLabel(pm.getApplicationInfo(sbn.getPackageName(), 0)).toString();
-          } catch (Exception e) { }
-          String ic = Notification.CATEGORY_CALL.equals(cat) ? "📞"
+          } catch (Exception e) { } String ic = Notification.CATEGORY_CALL.equals(cat) ? "📞"
           : (Notification.CATEGORY_MESSAGE.equals(cat) ? "💬" : "🔔");
           showTransient(ic, t != null && t.length() > 0 ? t.toString() : app,
-          x != null ? x.toString() : app, false, 4500);
-          });
-          }
+          x != null ? x.toString() : app, false, 4500); }); }
           private void showTransient(String ic, String t, String s, boolean controls, long ms) {
-          if (!enabled()) return;
-          transientOn = true;
-          icon.setText(ic);
-          title.setText(t);
-          sub.setText(s);
-          sub.setVisibility(s == null || s.isEmpty() ? View.GONE : View.VISIBLE);
-          right.setText("");
+          if (!enabled()) return; transientOn = true; icon.setText(ic); title.setText(t); sub.setText(s);
+          sub.setVisibility(s == null || s.isEmpty() ? View.GONE : View.VISIBLE); right.setText("");
           int vis = controls ? View.VISIBLE : View.GONE;
           bPrev.setVisibility(vis); bPlay.setVisibility(vis); bNext.setVisibility(vis);
-          bPlay.setText(musicPlaying ? "⏸" : "▶");
-          col.setVisibility(View.VISIBLE);
-          reveal();
-          resize(ew, eh);
-          expanded = true;
-          h.removeCallbacks(endTransient);
-          h.postDelayed(endTransient, ms);
-          }
-          private void refresh() {
-          if (!enabled()) { hideNow(); return; }
-          if (transientOn) return;
+          bPlay.setText(musicPlaying ? "⏸" : "▶"); col.setVisibility(View.VISIBLE); reveal(); resize(ew, eh);
+          expanded = true; h.removeCallbacks(endTransient); h.postDelayed(endTransient, ms); }
+          private void refresh() { if (!enabled()) { hideNow(); return; } if (transientOn) return;
           bPrev.setVisibility(View.GONE); bPlay.setVisibility(View.GONE); bNext.setVisibility(View.GONE);
           if (musicPlaying) compact("🎵", "▮▮▮", Color.rgb(48, 209, 88));
-          else if (torchOn) compact("🔦", "●", Color.rgb(255, 214, 10));
-          else idle();
-          }
-          private void idle() {
-          icon.setText("");
-          right.setText("");
-          col.setVisibility(View.GONE);
-          reveal();
-          resize(cw, ch);
-          expanded = false;
-          }
-          private void compact(String ic, String r, int color) {
-          icon.setText(ic);
-          right.setText(r);
-          right.setTextColor(color);
-          col.setVisibility(View.GONE);
-          reveal();
-          resize(cw, ch);
-          expanded = false;
-          }
-          private void reveal() {
-          if (shown) return;
-          shown = true;
-          pill.animate().cancel();
-          pill.setVisibility(View.VISIBLE);
-          pill.setAlpha(0f);
-          pill.setScaleX(0.5f);
-          pill.setScaleY(0.5f);
+          else if (torchOn) compact("🔦", "●", Color.rgb(255, 214, 10)); else idle(); } private void idle() {
+          icon.setText(""); right.setText(""); col.setVisibility(View.GONE); reveal(); resize(cw, ch);
+          expanded = false; } private void compact(String ic, String r, int color) { icon.setText(ic);
+          right.setText(r); right.setTextColor(color); col.setVisibility(View.GONE); reveal(); resize(cw, ch);
+          expanded = false; } private void reveal() { if (shown) return; shown = true; pill.animate().cancel();
+          pill.setVisibility(View.VISIBLE); pill.setAlpha(0f); pill.setScaleX(0.5f); pill.setScaleY(0.5f);
           pill.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(320)
-          .setInterpolator(new OvershootInterpolator(1.4f));
-          }
-          private void hide() {
-          if (!shown) return;
-          shown = false;
-          expanded = false;
-          pill.animate().cancel();
+          .setInterpolator(new OvershootInterpolator(1.4f)); } private void hide() { if (!shown) return;
+          shown = false; expanded = false; pill.animate().cancel();
           pill.animate().alpha(0f).scaleX(0.5f).scaleY(0.5f).setDuration(220)
-          .withEndAction(() -> { if (!shown) pill.setVisibility(View.GONE); });
-          }
-          private void hideNow() {
-          h.removeCallbacks(endTransient);
-          transientOn = false;
-          shown = false;
-          expanded = false;
-          pill.animate().cancel();
-          pill.setVisibility(View.GONE);
-          }
-          private void resize(int tw, int th) {
+          .withEndAction(() -> { if (!shown) pill.setVisibility(View.GONE); }); } private void hideNow() {
+          h.removeCallbacks(endTransient); transientOn = false; shown = false; expanded = false;
+          pill.animate().cancel(); pill.setVisibility(View.GONE); } private void resize(int tw, int th) {
           final android.view.ViewGroup.LayoutParams lp = pill.getLayoutParams();
-          final int w0 = lp.width, h0 = lp.height;
-          if (sizeAnim != null) sizeAnim.cancel();
-          sizeAnim = ValueAnimator.ofFloat(0f, 1f);
-          sizeAnim.setDuration(420);
-          sizeAnim.setInterpolator(new OvershootInterpolator(1.2f));
-          sizeAnim.addUpdateListener(a -> {
-          float f = (float) a.getAnimatedValue();
-          lp.width = (int) (w0 + (tw - w0) * f);
-          lp.height = (int) (h0 + (th - h0) * f);
-          pill.setLayoutParams(lp);
-          });
-          sizeAnim.start();
-          }
-          }
+          final int w0 = lp.width, h0 = lp.height; if (sizeAnim != null) sizeAnim.cancel();
+          sizeAnim = ValueAnimator.ofFloat(0f, 1f); sizeAnim.setDuration(420);
+          sizeAnim.setInterpolator(new OvershootInterpolator(1.2f)); sizeAnim.addUpdateListener(a -> {
+          float f = (float) a.getAnimatedValue(); lp.width = (int) (w0 + (tw - w0) * f);
+          lp.height = (int) (h0 + (th - h0) * f); pill.setLayoutParams(lp); }); sizeAnim.start(); } }
           EOF
           cat > app/src/main/java/az/fars/launcher/FarsNotifService.java <<'EOF'
-          package az.fars.launcher;
-          import android.service.notification.NotificationListenerService;
+          package az.fars.launcher; import android.service.notification.NotificationListenerService;
           import android.service.notification.StatusBarNotification;
           public class FarsNotifService extends NotificationListenerService {
           public static DynamicIsland island;
           @Override public void onNotificationPosted(StatusBarNotification sbn) {
-          if (island != null) island.onNotification(sbn);
-          }
-          @Override public void onListenerConnected() {
-          if (island != null) island.onListenerConnected();
-          }
-          }
+          if (island != null) island.onNotification(sbn); } @Override public void onListenerConnected() {
+          if (island != null) island.onListenerConnected(); } }
           EOF
           cat > app/src/main/assets/inject.js <<'EOF'
-          (function () {
-          if (window.__farsInj) return;
-          window.__farsInj = true;
+          (function () { if (window.__farsInj) return; window.__farsInj = true;
           var FP = ["pulse", "ripple", "glow", "spin", "aurora", "static", "none"];
           var FPL = { pulse: "Pulse", ripple: "Ripple", glow: "Glow", spin: "Spin", aurora: "Aurora", "static": "Sabit", none: "Gizli" };
-          var MD = ["dialog", "direct"];
-          var MDL = { dialog: "Pəncərə", direct: "Sensor" };
+          var MD = ["dialog", "direct"]; var MDL = { dialog: "Pəncərə", direct: "Sensor" };
           var AN = ["slide", "fade", "zoom", "none"];
-          var ANL = { slide: "Slide", fade: "Fade", zoom: "Zoom", none: "Yoxdur" };
-          function findText(t) {
-          var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
-          var n;
-          while ((n = w.nextNode())) {
-          if (n.nodeValue.trim() === t) return n;
-          }
-          return null;
-          }
-          function rowOf(node) {
-          var el = node.parentElement;
-          var W = window.innerWidth;
-          while (el && el !== document.body) {
-          var r = el.getBoundingClientRect();
-          if (r.width > W * 0.8) return el;
-          el = el.parentElement;
-          }
-          return null;
-          }
-          function texts(c) {
-          var w = document.createTreeWalker(c, NodeFilter.SHOW_TEXT, null);
-          var arr = [];
-          var n;
-          while ((n = w.nextNode())) {
-          if (n.nodeValue.trim()) arr.push(n);
-          }
-          return arr;
-          }
-          function cyc(list, get, set) {
-          return function () {
-          var i = list.indexOf(get());
-          set(list[(i + 1) % list.length]);
-          };
-          }
-          function mk(base, label, getVal, onTap) {
-          var c = base.cloneNode(true);
-          c.removeAttribute("onclick");
-          c.removeAttribute("id");
+          var ANL = { slide: "Slide", fade: "Fade", zoom: "Zoom", none: "Yoxdur" }; function findText(t) {
+          var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null); var n;
+          while ((n = w.nextNode())) { if (n.nodeValue.trim() === t) return n; } return null; }
+          function rowOf(node) { var el = node.parentElement; var W = window.innerWidth;
+          while (el && el !== document.body) { var r = el.getBoundingClientRect();
+          if (r.width > W * 0.8) return el; el = el.parentElement; } return null; } function texts(c) {
+          var w = document.createTreeWalker(c, NodeFilter.SHOW_TEXT, null); var arr = []; var n;
+          while ((n = w.nextNode())) { if (n.nodeValue.trim()) arr.push(n); } return arr; }
+          function cyc(list, get, set) { return function () { var i = list.indexOf(get());
+          set(list[(i + 1) % list.length]); }; } function mk(base, label, getVal, onTap) {
+          var c = base.cloneNode(true); c.removeAttribute("onclick"); c.removeAttribute("id");
           c.querySelectorAll("[id]").forEach(function (e) { e.removeAttribute("id"); });
           c.querySelectorAll("[onclick]").forEach(function (e) { e.removeAttribute("onclick"); });
-          c.setAttribute("data-fars", "1");
-          var arr = texts(c);
-          if (arr[0]) arr[0].nodeValue = label;
-          if (!arr[1]) {
-          var s = document.createElement("span");
-          s.textContent = getVal();
-          s.style.marginLeft = "auto";
-          c.appendChild(s);
-          arr[1] = s.firstChild;
-          } else {
-          arr[1].nodeValue = getVal();
-          }
-          for (var i = 2; i < arr.length; i++) arr[i].nodeValue = "";
-          c.addEventListener("click", function (ev) {
-          ev.stopPropagation();
-          ev.preventDefault();
-          onTap();
-          arr[1].nodeValue = getVal();
-          }, true);
-          return c;
-          }
-          var defs = [
+          c.setAttribute("data-fars", "1"); var arr = texts(c); if (arr[0]) arr[0].nodeValue = label;
+          if (!arr[1]) { var s = document.createElement("span"); s.textContent = getVal();
+          s.style.marginLeft = "auto"; c.appendChild(s); arr[1] = s.firstChild; } else {
+          arr[1].nodeValue = getVal(); } for (var i = 2; i < arr.length; i++) arr[i].nodeValue = "";
+          c.addEventListener("click", function (ev) { ev.stopPropagation(); ev.preventDefault(); onTap();
+          arr[1].nodeValue = getVal(); }, true); return c; } var defs = [
           ["Kilid ekranı", function () { return "Özəlləşdir ›"; }, function () { Android.openCustomize(); }],
           ["Barmaq izi animasiyası", function () { return (FPL[Android.getFp()] || "") + " ›"; },
           cyc(FP, function () { return Android.getFp(); }, function (v) { Android.setFp(v); })],
@@ -1904,90 +951,47 @@ jobs:
           cyc(MD, function () { return Android.getFpMode(); }, function (v) { Android.setFpMode(v); })],
           ["Açılış animasiyası", function () { return (ANL[Android.getAnim()] || "") + " ›"; },
           cyc(AN, function () { return Android.getAnim(); }, function (v) { Android.setAnim(v); })],
-          ["Ətraflı ayarlar", function () { return "›"; }, function () { Android.openSettings(); }]
-          ];
-          function inject() {
-          if (!window.Android) return;
-          var a = findText("Telefon haqqında");
-          if (!a) return;
-          var base = rowOf(a);
-          if (!base || !base.parentElement) return;
-          if (base.parentElement.querySelector("[data-fars]")) return;
-          var anchor = base;
-          var t = findText("Temanı dəyiş");
-          if (t) {
-          var tr = rowOf(t);
-          if (tr && tr.parentElement === base.parentElement) anchor = tr;
-          }
-          var ref = anchor.nextSibling;
-          defs.forEach(function (d) {
-          base.parentElement.insertBefore(mk(base, d[0], d[1], d[2]), ref);
-          });
-          }
-          function fixVersion() {
-          var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
-          var n;
-          while ((n = w.nextNode())) {
+          ["Ətraflı ayarlar", function () { return "›"; }, function () { Android.openSettings(); }] ];
+          function inject() { if (!window.Android) return; var a = findText("Telefon haqqında"); if (!a) return;
+          var base = rowOf(a); if (!base || !base.parentElement) return;
+          if (base.parentElement.querySelector("[data-fars]")) return; var anchor = base;
+          var t = findText("Temanı dəyiş"); if (t) { var tr = rowOf(t);
+          if (tr && tr.parentElement === base.parentElement) anchor = tr; } var ref = anchor.nextSibling;
+          defs.forEach(function (d) { base.parentElement.insertBefore(mk(base, d[0], d[1], d[2]), ref); }); }
+          function fixVersion() { var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+          var n; while ((n = w.nextNode())) {
           if (/Fars UI\s*1\.20/.test(n.nodeValue)) n.nodeValue = n.nodeValue.replace(/Fars UI(\s*)1\.20/g, "Fars UI$11.45");
-          }
-          }
-          window.__farsApply = function () {
-          if (!window.Android) return;
-          var on = Android.getAnimOn();
-          var sp = Android.getAnimSpeed() / 100;
-          var sc = Android.getIconScale() / 100;
-          var hide = Android.getHideNames();
-          var st = document.getElementById("fars-style");
+          } } window.__farsApply = function () { if (!window.Android) return; var on = Android.getAnimOn();
+          var sp = Android.getAnimSpeed() / 100; var sc = Android.getIconScale() / 100;
+          var hide = Android.getHideNames(); var st = document.getElementById("fars-style");
           if (!st) { st = document.createElement("style"); st.id = "fars-style"; document.head.appendChild(st); }
           var css = "";
           if (!on) css += "*,*::before,*::after{transition:none!important;animation:none!important;}";
           if (sc !== 1) css += "[class*='icon' i]:not(svg):not(path){transform:scale(" + sc + ");transform-origin:center;}";
           if (hide) css += "[class*='app-name' i],[class*='appname' i],.app-title{display:none!important;}";
-          st.textContent = css;
-          window.__farsSpeed = on ? sp : 1;
+          st.textContent = css; window.__farsSpeed = on ? sp : 1;
           if (window.__farsSpeed === 1 && document.getAnimations) {
-          document.getAnimations().forEach(function (a) { a.playbackRate = 1; });
-          }
-          };
-          setInterval(function () {
+          document.getAnimations().forEach(function (a) { a.playbackRate = 1; }); } }; setInterval(function () {
           if (!document.getAnimations || !window.__farsSpeed || window.__farsSpeed === 1) return;
           var r = window.__farsSpeed;
           document.getAnimations().forEach(function (a) { if (a.playbackRate !== r) a.playbackRate = r; });
           }, 100);
           var REAL = {camera: ["kamera", "camera"], phone: ["telefon", "zəng", "zeng", "phone", "call"],
-          google: ["google"], browser: ["brauzer", "browser", "chrome", "internet"]};
-          function realKey(el) {
+          google: ["google"], browser: ["brauzer", "browser", "chrome", "internet"]}; function realKey(el) {
           for (var n = 0; el && n < 5 && el !== document.body; n++, el = el.parentElement) {
-          var tx = el.textContent || "";
-          if (tx.length > 24) continue;
+          var tx = el.textContent || ""; if (tx.length > 24) continue;
           var t = tx.toLowerCase().replace(/[^a-zəıöüçşğ]/g, "");
-          for (var k in REAL) if (REAL[k].indexOf(t) >= 0) return k;
-          }
-          }
-          document.addEventListener("click", function (ev) {
-          var k = window.Android && realKey(ev.target);
-          if (!k) return;
-          ev.stopPropagation(); ev.preventDefault();
-          Android.openApp(k);
-          }, true);
-          var splashTicks = 0;
-          function skipSplash() {
-          if (window.__farsSplashDone || splashTicks++ > 150) return;
-          var btn, label;
-          document.querySelectorAll("*").forEach(function (e) {
-          if (e.childElementCount) return;
+          for (var k in REAL) if (REAL[k].indexOf(t) >= 0) return k; } }
+          document.addEventListener("click", function (ev) { var k = window.Android && realKey(ev.target);
+          if (!k) return; ev.stopPropagation(); ev.preventDefault(); Android.openApp(k); }, true);
+          var splashTicks = 0; function skipSplash() {
+          if (window.__farsSplashDone || splashTicks++ > 150) return; var btn, label;
+          document.querySelectorAll("*").forEach(function (e) { if (e.childElementCount) return;
           var t = (e.textContent || "").trim();
-          if (t === "Başla") btn = btn || e; else if (t === "Fars UI") label = label || e;
-          });
-          if (!btn) return;
-          if (label) label.style.display = "none";
-          window.__farsSplashDone = true;
-          btn.click();
-          }
-          setInterval(skipSplash, 200);
-          setInterval(function () { fixVersion(); inject(); }, 600);
-          setTimeout(window.__farsApply, 300);
-          })();
+          if (t === "Başla") btn = btn || e; else if (t === "Fars UI") label = label || e; }); if (!btn) return;
+          if (label) label.style.display = "none"; window.__farsSplashDone = true; btn.click(); }
+          setInterval(skipSplash, 200); setInterval(function () { fixVersion(); inject(); }, 600);
+          setTimeout(window.__farsApply, 300); })();
           EOF
       - run: gradle assembleDebug --no-daemon
       - run: gh release delete latest --cleanup-tag -y || true; gh release create latest app/build/outputs/apk/debug/app-debug.apk --title FarsUI --notes APK --target ${{ github.sha }}
